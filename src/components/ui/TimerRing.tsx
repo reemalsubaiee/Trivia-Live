@@ -1,6 +1,6 @@
 import { QUESTION_TIME_MS } from "@/lib/trivia";
 
-/** Circular countdown showing the seconds left; turns pink in the last 5 seconds. */
+/** Circular countdown showing the seconds left; turns pink and wiggles in the last 5 seconds. */
 export function TimerRing({
   timeLeftMs,
   totalMs = QUESTION_TIME_MS,
@@ -12,19 +12,23 @@ export function TimerRing({
   const fraction = timeLeftMs / totalMs;
   const r = 26;
   const circumference = 2 * Math.PI * r;
-  const urgent = seconds <= 5;
+  const urgent = seconds <= 5 && seconds > 0;
 
   return (
-    <div className="relative size-16" role="timer" aria-label={`${seconds} seconds left`}>
+    <div
+      className={`relative size-16 rounded-full bg-indigo-950/25 shadow-lg lg:size-20 ${urgent ? "motion-safe:animate-wiggle" : ""}`}
+      role="timer"
+      aria-label={`${seconds} seconds left`}
+    >
       <svg viewBox="0 0 64 64" className="size-full -rotate-90">
-        <circle cx="32" cy="32" r={r} fill="none" stroke="rgb(255 255 255 / 0.2)" strokeWidth="5" />
+        <circle cx="32" cy="32" r={r} fill="none" stroke="rgb(255 255 255 / 0.2)" strokeWidth="6" />
         <circle
           cx="32"
           cy="32"
           r={r}
           fill="none"
-          stroke={urgent ? "#fda4af" : "white"}
-          strokeWidth="5"
+          stroke={urgent ? "#fb7185" : "#fde047"}
+          strokeWidth="6"
           strokeLinecap="round"
           strokeDasharray={circumference}
           strokeDashoffset={circumference * (1 - fraction)}
@@ -32,9 +36,9 @@ export function TimerRing({
         />
       </svg>
       <span
-        className={`absolute inset-0 flex items-center justify-center text-xl font-extrabold tabular-nums ${urgent ? "text-rose-200" : "text-white"}`}
+        className={`absolute inset-0 flex items-center justify-center font-display text-2xl font-extrabold tabular-nums lg:text-3xl ${urgent ? "text-rose-200" : "text-white"}`}
       >
-        {String(seconds).padStart(2, "0")}
+        {seconds}
       </span>
     </div>
   );

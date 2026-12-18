@@ -24,7 +24,7 @@ export function PlayerRow({
 }) {
   return (
     <li
-      className={`flex items-center gap-3 rounded-2xl px-4 py-3 ${highlight ? "bg-yellow-100 ring-2 ring-yellow-300" : "bg-indigo-50"}`}
+      className={`flex items-center gap-3 rounded-2xl px-3 py-2 motion-safe:animate-rise ${highlight ? "bg-yellow-100 ring-2 ring-yellow-300" : "bg-indigo-50"}`}
     >
       {leading}
       <Avatar name={name} />

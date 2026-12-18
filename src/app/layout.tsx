@@ -1,10 +1,16 @@
 import type { Metadata } from "next";
-import { Nunito } from "next/font/google";
+import { Baloo_Bhaijaan_2, Nunito } from "next/font/google";
 import "./globals.css";
 
 const nunito = Nunito({
   variable: "--font-nunito",
   subsets: ["latin"],
+});
+
+/** Rounded, playful display font that covers both Arabic and Latin, for headings. */
+const baloo = Baloo_Bhaijaan_2({
+  variable: "--font-baloo",
+  subsets: ["arabic", "latin"],
 });
 
 export const metadata: Metadata = {
@@ -14,7 +20,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${nunito.variable} h-full antialiased`}>
+    <html lang="en" className={`${nunito.variable} ${baloo.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
   );

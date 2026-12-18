@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-/** The big white call-to-action button (Start game, Next question, Play again…). */
+/** The big call-to-action button (Start game, Next question, Play again…), with a moving shine. */
 export function PrimaryButton({
   children,
   onClick,
@@ -17,9 +17,13 @@ export function PrimaryButton({
       type={type}
       onClick={onClick}
       disabled={disabled}
-      className="w-full cursor-pointer rounded-2xl bg-white px-6 py-4 text-lg font-extrabold text-indigo-600 shadow-lg shadow-indigo-900/20 transition hover:-translate-y-0.5 hover:shadow-xl focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-yellow-300 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
+      className="group relative w-full cursor-pointer overflow-hidden rounded-2xl bg-linear-to-r from-yellow-300 via-amber-300 to-orange-300 px-6 py-3.5 font-display text-xl font-extrabold text-indigo-950 shadow-[0_6px_0_#b45309] transition active:translate-y-1 active:shadow-[0_2px_0_#b45309] hover:brightness-105 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
     >
-      {children}
+      <span
+        aria-hidden
+        className="absolute inset-y-0 left-0 w-1/3 bg-white/40 blur-sm motion-safe:animate-shine"
+      />
+      <span className="relative">{children}</span>
     </button>
   );
 }
@@ -38,8 +42,9 @@ export function IconButton({
     <button
       type="button"
       aria-label={label}
+      title={label}
       onClick={onClick}
-      className="flex size-10 cursor-pointer items-center justify-center rounded-full bg-white/15 text-lg font-bold text-white ring-1 ring-white/25 transition hover:bg-white/25 focus-visible:outline-3 focus-visible:outline-yellow-300"
+      className="flex size-10 cursor-pointer items-center justify-center rounded-full bg-white/15 text-lg font-bold text-white ring-1 ring-white/25 transition hover:scale-110 hover:bg-white/25 focus-visible:outline-3 focus-visible:outline-yellow-300"
     >
       {children}
     </button>

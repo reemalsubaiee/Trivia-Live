@@ -4,17 +4,26 @@ const AVATAR_COLORS = [
   "from-violet-400 to-fuchsia-300",
   "from-emerald-400 to-teal-300",
   "from-amber-400 to-yellow-300",
+  "from-pink-400 to-rose-300",
 ];
 
-/** A coloured circle with the player's first letter. The colour is picked from the name. */
-export function Avatar({ name }: { name: string }) {
-  const hash = [...name].reduce((h, c) => h + c.charCodeAt(0), 0);
+const ANIMALS = ["🐪", "🦅", "🐠", "🦩", "🐢", "🦊", "🐱", "🐼", "🦁", "🐸", "🐙", "🦄", "🐬", "🦜"];
+
+function hashName(name: string) {
+  return [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+}
+
+const SIZES = { sm: "size-9 text-lg", md: "size-12 text-2xl", lg: "size-16 text-4xl" };
+
+/** A coloured circle with a fun animal. Both are picked from the name, so each player keeps theirs. */
+export function Avatar({ name, size = "sm" }: { name: string; size?: keyof typeof SIZES }) {
+  const hash = hashName(name);
   return (
     <span
       aria-hidden
-      className={`flex size-9 shrink-0 items-center justify-center rounded-full bg-linear-to-br text-sm font-extrabold text-white ${AVATAR_COLORS[hash % AVATAR_COLORS.length]}`}
+      className={`flex shrink-0 items-center justify-center rounded-full bg-linear-to-br shadow-md ring-2 ring-white ${SIZES[size]} ${AVATAR_COLORS[hash % AVATAR_COLORS.length]}`}
     >
-      {name.slice(0, 1).toUpperCase()}
+      {ANIMALS[(hash >> 3) % ANIMALS.length]}
     </span>
   );
 }

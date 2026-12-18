@@ -1,4 +1,11 @@
-/** The green/red banner on the results screen saying how you did on the question. */
+/** Kuwaiti reactions for how you did, with an English line under each. */
+const REACTIONS = {
+  correct: { ar: "عفية عليك!", en: "Bravo, correct!", emoji: "🎉", bg: "from-emerald-400 to-teal-500" },
+  wrong: { ar: "أفا!", en: "Oh no, wrong answer", emoji: "😬", bg: "from-rose-500 to-pink-500" },
+  slow: { ar: "وينك؟!", en: "Where were you? Too slow", emoji: "⏰", bg: "from-orange-400 to-rose-500" },
+};
+
+/** The banner on the results screen saying how you did on the question. */
 export function ResultBanner({
   answered,
   correct,
@@ -8,15 +15,24 @@ export function ResultBanner({
   correct: boolean;
   points: number;
 }) {
+  const r = correct ? REACTIONS.correct : answered ? REACTIONS.wrong : REACTIONS.slow;
   return (
     <div
       aria-live="polite"
-      className={`rounded-3xl p-5 text-center text-white shadow-lg ${correct ? "bg-emerald-500" : "bg-rose-500"}`}
+      className={`flex items-center gap-4 rounded-3xl bg-linear-to-r p-4 text-white shadow-xl motion-safe:animate-pop-in lg:p-5 ${r.bg}`}
     >
-      <p className="text-3xl font-extrabold">
-        {correct ? "Correct! 🎉" : answered ? "Wrong answer 😬" : "Too slow! ⏰"}
-      </p>
-      <p className="mt-1 text-lg font-bold text-white/90">+{correct ? points : 0} points</p>
+      <span aria-hidden className="text-5xl motion-safe:animate-tada lg:text-6xl">
+        {r.emoji}
+      </span>
+      <div className="flex-1">
+        <p className="text-left font-display text-3xl leading-none font-extrabold lg:text-4xl" lang="ar" dir="rtl">
+          {r.ar}
+        </p>
+        <p className="mt-1 font-bold text-white/90">{r.en}</p>
+      </div>
+      <span className="rounded-2xl bg-white/25 px-3 py-2 font-display text-2xl font-extrabold tabular-nums">
+        +{correct ? points : 0}
+      </span>
     </div>
   );
 }
