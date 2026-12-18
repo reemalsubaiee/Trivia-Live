@@ -14,6 +14,7 @@ import { DIFFICULTIES } from "@/lib/trivia";
 import type { SoloGame } from "@/lib/useSoloGame";
 import { sfx } from "@/lib/sounds";
 import { PrimaryButton } from "../ui/Button";
+import { KuwaitFlag, UKFlag } from "../ui/Flag";
 import { ShowTicker } from "../ui/ShowTicker";
 
 const RULES = [
@@ -28,7 +29,7 @@ const QUICK_TOPICS = [
   { emoji: "⚽", en: "Sports", ar: "رياضة" },
   { emoji: "🏛️", en: "History", ar: "تاريخ" },
   { emoji: "🎬", en: "Movies", ar: "أفلام" },
-  { emoji: "🇰🇼", en: "Kuwait", ar: "الكويت" },
+  { emoji: <KuwaitFlag />, en: "Kuwait", ar: "الكويت" },
   { emoji: "🔬", en: "Science", ar: "علوم" },
   { emoji: "🎵", en: "Music", ar: "موسيقى" },
   { emoji: "🌍", en: "Geography", ar: "جغرافيا" },
@@ -36,8 +37,8 @@ const QUICK_TOPICS = [
 ];
 
 const LANGUAGES = [
-  { id: "en", label: "🇬🇧 English" },
-  { id: "ar", label: "🇰🇼 العربية" },
+  { id: "en", label: <><UKFlag /> English</> },
+  { id: "ar", label: <><KuwaitFlag /> العربية</> },
 ] as const;
 
 const DIFFICULTY_LABELS = { easy: "😊 Easy", medium: "🤔 Medium", hard: "🔥 Hard" } as const;
@@ -272,7 +273,7 @@ function Choice({
 }: {
   active: boolean;
   onSelect: () => void;
-  title: string;
+  title: ReactNode;
   subtitle?: string;
 }) {
   return (
