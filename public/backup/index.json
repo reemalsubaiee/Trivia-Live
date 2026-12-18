@@ -47,7 +47,31 @@
   "23-hard": 94,
   "24-easy": 10,
   "24-medium": 27,
-  "24-hard": 16
+  "24-hard": 16,
+  "25-easy": 16,
+  "25-medium": 16,
+  "25-hard": 17,
+  "26-easy": 11,
+  "26-medium": 30,
+  "26-hard": 7,
+  "27-easy": 19,
+  "27-medium": 29,
+  "27-hard": 21,
+  "28-easy": 24,
+  "28-medium": 27,
+  "28-hard": 18,
+  "29-easy": 18,
+  "29-medium": 38,
+  "29-hard": 18,
+  "30-easy": 14,
+  "30-medium": 15,
+  "30-hard": 5,
+  "31-easy": 51,
+  "31-medium": 84,
+  "31-hard": 42,
+  "32-easy": 37,
+  "32-medium": 39,
+  "32-hard": 21
  },
- "generatedAt": "2026-12-18T15:38:15.709Z"
+ "generatedAt": "2026-12-18T15:41:23.240Z"
 }
