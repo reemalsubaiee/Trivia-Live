@@ -25,8 +25,8 @@ const RULES = [
 const DIFFICULTY_LABELS = { easy: "😊 Easy", medium: "🤔 Medium", hard: "🔥 Hard" } as const;
 
 export function HomeScreen({ game }: { game: SoloGame }) {
-  const [name, setName] = useState("");
-  const [settings, setSettings] = useState<GameSettings>(DEFAULT_SETTINGS);
+  const [name, setName] = useState(game.lastName);
+  const [settings, setSettings] = useState<GameSettings>(game.settings ?? DEFAULT_SETTINGS);
   const [liveCategories, setLiveCategories] = useState<Category[]>(OPENTDB_CATEGORIES);
   const nameOk = name.trim().length > 0;
 

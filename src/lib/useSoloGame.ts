@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { LoadError, type LoadErrorKind } from "./errors";
 import { loadQuestions, type GameSettings } from "./questionSource";
 import {
   buildQuestions,
@@ -42,7 +43,13 @@ export function useSoloGame() {
   const [me, setMe] = useState<Me | null>(null);
   const [game, setGame] = useState<Game | null>(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  /** Why the last load failed, if it did. */
+  const [problem, setProblem] = useState<{ kind: LoadErrorKind; message: string } | null>(null);
+  /** While the server is busy: when the game will try again. */
+  const [retryAt, setRetryAt] = useState<number | null>(null);
+  /** The settings and name of the last game, so the start screen can show them again. */
+  const [settings, setSettings] = useState<GameSettings | null>(null);
+  const [lastName, setLastName] = useState("");
   const [myAnswer, setMyAnswer] = useState<Pick | null>(null);
   const [fifty, setFifty] = useState<{ qIndex: number; removed: number[] | null } | null>(null);
   /** When the current question's time runs out. */
@@ -55,20 +62,21 @@ export function useSoloGame() {
     setMyAnswer(null);
     setFifty(null);
     setDeadline(null);
-    setError(null);
+    setProblem(null);
+    setRetryAt(null);
   };
 
-  /** The settings of the last game, reused by Play again. */
-  const settingsRef = useRef<GameSettings | null>(null);
-
   /** Gets new questions from the chosen source and starts question 1. */
-  const load = useCallback(async (settings: GameSettings) => {
-    settingsRef.current = settings;
+  const load = useCallback(async (chosen: GameSettings) => {
+    setSettings(chosen);
     const run = ++runRef.current;
     clearRound();
     setLoading(true);
+    const onWait = (waitMs: number) => {
+      if (run === runRef.current) setRetryAt(waitMs > 0 ? Date.now() + waitMs : null);
+    };
     try {
-      const questions = buildQuestions(await loadQuestions(settings));
+      const questions = buildQuestions(await loadQuestions(chosen, onWait));
       if (run !== runRef.current) return;
       setGame({
         questions,
@@ -82,9 +90,17 @@ export function useSoloGame() {
       });
       setDeadline(Date.now() + QUESTION_TIME_MS);
     } catch (e) {
-      if (run === runRef.current) setError((e as Error).message);
+      if (run !== runRef.current) return;
+      setProblem(
+        e instanceof LoadError
+          ? { kind: e.kind, message: e.message }
+          : { kind: "server", message: "Something went wrong while getting the questions." },
+      );
     } finally {
-      if (run === runRef.current) setLoading(false);
+      if (run === runRef.current) {
+        setLoading(false);
+        setRetryAt(null);
+      }
     }
   }, []);
 
@@ -117,16 +133,18 @@ export function useSoloGame() {
   }, [deadline, myAnswer, phase, qIndex, reveal]);
 
   const start = useCallback(
-    (name: string, settings: GameSettings) => {
+    (name: string, chosen: GameSettings) => {
       setMe({ id: "me", name: name.trim() });
-      void load(settings);
+      setLastName(name.trim());
+      void load(chosen);
     },
     [load],
   );
 
+  /** Same settings, new questions. Also used by Try again. */
   const playAgain = useCallback(() => {
-    if (settingsRef.current) void load(settingsRef.current);
-  }, [load]);
+    if (settings) void load(settings);
+  }, [load, settings]);
 
   const leave = useCallback(() => {
     runRef.current++;
@@ -199,7 +217,10 @@ export function useSoloGame() {
     snapshot,
     correctCount: game?.correctCount ?? 0,
     loading,
-    error,
+    problem,
+    retryAt,
+    settings,
+    lastName,
     myAnswer,
     fifty,
     deadline,

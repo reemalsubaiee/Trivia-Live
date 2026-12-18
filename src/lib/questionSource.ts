@@ -1,4 +1,5 @@
 import { MY_QUESTIONS } from "@/data/myQuestions";
+import { LoadError } from "./errors";
 import { fetchQuestions, OPENTDB_CATEGORIES, type Category } from "./opentdb";
 import { shuffle, type Difficulty, type QuestionData } from "./trivia";
 
@@ -44,9 +45,27 @@ function myMatches(categoryId: number | null, difficulty: Difficulty): QuestionD
   return MY_QUESTIONS.filter((q) => (name === null || q.category === name) && q.difficulty === difficulty);
 }
 
-/** Gets the questions for one game from the chosen source. */
-export async function loadQuestions(settings: GameSettings): Promise<QuestionData[]> {
+/** "Geography · Hard", for messages. */
+export function describeChoice(categoryId: number | null, difficulty: Difficulty): string {
+  return `${categoryName(categoryId)} · ${difficulty[0].toUpperCase()}${difficulty.slice(1)}`;
+}
+
+/**
+ * Gets the questions for one game from the chosen source. `onWait` is told when
+ * the server is busy and the game is waiting to try again. Throws a LoadError
+ * when there are no questions to play.
+ */
+export async function loadQuestions(
+  settings: GameSettings,
+  onWait?: (waitMs: number) => void,
+): Promise<QuestionData[]> {
   const { source, categoryId, difficulty, amount } = settings;
-  if (source === "mine") return shuffle(myMatches(categoryId, difficulty)).slice(0, amount);
-  return fetchQuestions({ amount, categoryId, difficulty });
+  if (source === "mine") {
+    const matches = myMatches(categoryId, difficulty);
+    if (matches.length === 0) {
+      throw new LoadError("empty", `Your question bank has no questions for ${describeChoice(categoryId, difficulty)}.`);
+    }
+    return shuffle(matches).slice(0, amount);
+  }
+  return fetchQuestions({ amount, categoryId, difficulty }, onWait);
 }

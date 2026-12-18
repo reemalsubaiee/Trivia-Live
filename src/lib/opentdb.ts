@@ -5,12 +5,13 @@
  *
  * - encode=url3986 makes the API percent-encode every field, which is easier to
  *   decode safely than the default HTML entities.
- * - A session token stops the API from repeating questions across rounds,
- *   until all of the category's questions have been used.
+ * - A session token stops the API from sending a question this player has
+ *   already seen. When too few new ones are left, the game says so.
  * - The API allows one request every 5 seconds per IP, so a "too many
  *   requests" answer is retried after a short wait.
  */
 
+import { LoadError } from "./errors";
 import type { Difficulty, QuestionData } from "./trivia";
 
 const API = "https://opentdb.com";
@@ -75,17 +76,34 @@ const TOKEN_NOT_FOUND = 3;
 const TOKEN_EMPTY = 4;
 const RATE_LIMIT = 5;
 
-const RATE_LIMIT_WAIT_MS = 5200;
-const MAX_ATTEMPTS = 4;
+/** The server allows one request every 5 seconds per player, so wait a bit longer than that. */
+export const RATE_LIMIT_WAIT_MS = 5500;
+/** How many times to wait and retry when the server says "too many requests". */
+const MAX_BUSY_RETRIES = 3;
+/** Give up on a request that takes longer than this. */
+const FETCH_TIMEOUT_MS = 10_000;
 
 let token: string | null = null;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** The server said "too many requests" with an HTTP 429. */
+class RateLimited extends Error {}
+
 async function getJson<T>(url: string): Promise<T> {
-  const res = await fetch(url, { cache: "no-store" });
-  if (!res.ok) throw new Error(`Open Trivia DB returned ${res.status}`);
-  return (await res.json()) as T;
+  let res: Response;
+  try {
+    res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+  } catch {
+    throw new LoadError("unreachable", "Couldn't reach Open Trivia DB.");
+  }
+  if (res.status === 429) throw new RateLimited();
+  if (!res.ok) throw new LoadError("server", `Open Trivia DB had a problem on its side (error ${res.status}).`);
+  try {
+    return (await res.json()) as T;
+  } catch {
+    throw new LoadError("server", "Open Trivia DB sent a reply we couldn't read.");
+  }
 }
 
 async function requestToken(): Promise<string | null> {
@@ -99,19 +117,39 @@ async function requestToken(): Promise<string | null> {
   }
 }
 
-async function resetToken(current: string) {
-  try {
-    await getJson(`${API}/api_token.php?command=reset&token=${encodeURIComponent(current)}`);
-  } catch {
-    token = null;
-  }
+function decode(q: ApiQuestion): QuestionData {
+  return {
+    question: decodeURIComponent(q.question),
+    correctAnswer: decodeURIComponent(q.correct_answer),
+    incorrectAnswers: q.incorrect_answers.map(decodeURIComponent),
+    category: decodeURIComponent(q.category),
+    difficulty: decodeURIComponent(q.difficulty) as Difficulty,
+  };
 }
 
-/** Fetches new multiple-choice questions for the query. */
-export async function fetchQuestions({ amount, categoryId, difficulty }: LiveQuery): Promise<QuestionData[]> {
+/**
+ * Fetches new multiple-choice questions for the query. If the server says
+ * "too many requests", it waits a few seconds and tries again by itself,
+ * calling `onWait` with how long it is waiting (and 0 when it tries again).
+ * Throws a LoadError when it can't get questions.
+ */
+export async function fetchQuestions(
+  { amount, categoryId, difficulty }: LiveQuery,
+  onWait?: (waitMs: number) => void,
+): Promise<QuestionData[]> {
   token ??= await requestToken();
 
-  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+  let busyRetries = 0;
+  const waitAndRetry = async () => {
+    if (busyRetries++ >= MAX_BUSY_RETRIES) {
+      throw new LoadError("server", "Open Trivia DB is busy right now. Give it a moment and try again.");
+    }
+    onWait?.(RATE_LIMIT_WAIT_MS);
+    await sleep(RATE_LIMIT_WAIT_MS);
+    onWait?.(0);
+  };
+
+  for (;;) {
     const params = new URLSearchParams({
       amount: String(amount),
       difficulty,
@@ -124,38 +162,32 @@ export async function fetchQuestions({ amount, categoryId, difficulty }: LiveQue
     let data: ApiResponse;
     try {
       data = await getJson<ApiResponse>(`${API}/api.php?${params}`);
-    } catch {
-      if (attempt === MAX_ATTEMPTS) break;
-      await sleep(1500);
-      continue;
+    } catch (e) {
+      if (e instanceof RateLimited) {
+        await waitAndRetry();
+        continue;
+      }
+      throw e;
     }
 
     switch (data.response_code) {
       case OK:
-        return data.results.map((q) => ({
-          question: decodeURIComponent(q.question),
-          correctAnswer: decodeURIComponent(q.correct_answer),
-          incorrectAnswers: q.incorrect_answers.map(decodeURIComponent),
-          category: decodeURIComponent(q.category),
-          difficulty: decodeURIComponent(q.difficulty) as Difficulty,
-        }));
+        if (!data.results?.length) throw new LoadError("empty", "Open Trivia DB didn't send any questions.");
+        return data.results.map(decode);
       case RATE_LIMIT:
-        await sleep(RATE_LIMIT_WAIT_MS);
+        await waitAndRetry();
         continue;
-      case TOKEN_EMPTY: // every question in the category was used: start over
-        if (token) await resetToken(token);
-        await sleep(RATE_LIMIT_WAIT_MS);
-        continue;
+      case TOKEN_EMPTY: // not enough questions left that this session hasn't seen
+        throw new LoadError("empty", "Open Trivia DB doesn't have enough new questions for that choice.");
       case TOKEN_NOT_FOUND: // token expired (after 6 hours unused)
         token = null;
-        await sleep(RATE_LIMIT_WAIT_MS);
+        await waitAndRetry();
         token = await requestToken();
         continue;
       case NO_RESULTS:
+        throw new LoadError("empty", "Open Trivia DB doesn't have enough questions for that choice.");
       default:
-        throw new Error("Open Trivia DB didn't have enough questions. Please try again.");
+        throw new LoadError("server", "Open Trivia DB couldn't answer that request.");
     }
   }
-
-  throw new Error("Couldn't load questions from Open Trivia DB. Check your internet and try again.");
 }
