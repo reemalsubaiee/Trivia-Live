@@ -2,7 +2,7 @@
 
 A fast, colourful TV quiz in the style of Kahoot, with **5 fresh questions from [Open Trivia DB](https://opentdb.com) every game**. Single-player, nothing to sign up for, no backend.
 
-**Play it:** https://trivia-live.vercel.app
+**Play it:** https://trivia-live-mauve.vercel.app
 
 ## How to play
 
