@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { fetchQuestions } from "./opentdb";
+import { loadQuestions, type Source } from "./questionSource";
 import {
   buildQuestions,
   pickFiftyRemovals,
@@ -15,7 +15,7 @@ import {
 
 /*
  * A single-player game that runs entirely in the browser: no server, no
- * accounts. Each game fetches 5 new questions from Open Trivia DB.
+ * accounts. Questions come from your own bank or live from Open Trivia DB.
  */
 
 export type Me = { id: string; name: string };
@@ -59,13 +59,17 @@ export function useSoloGame() {
     setError(null);
   };
 
-  /** Fetches 5 new questions and starts question 1. */
-  const load = useCallback(async () => {
+  /** The source of the last game, reused by Play again. */
+  const sourceRef = useRef<Source>("live");
+
+  /** Gets new questions from the chosen source and starts question 1. */
+  const load = useCallback(async (source: Source) => {
+    sourceRef.current = source;
     const run = ++runRef.current;
     clearRound();
     setLoading(true);
     try {
-      const questions = buildQuestions(await fetchQuestions(QUESTIONS_PER_GAME));
+      const questions = buildQuestions(await loadQuestions(source, QUESTIONS_PER_GAME));
       if (run !== runRef.current) return;
       setGame({
         questions,
@@ -114,14 +118,14 @@ export function useSoloGame() {
   }, [deadline, myAnswer, phase, qIndex, reveal]);
 
   const start = useCallback(
-    (name: string) => {
+    (name: string, source: Source) => {
       setMe({ id: "me", name: name.trim() });
-      void load();
+      void load(source);
     },
     [load],
   );
 
-  const playAgain = useCallback(() => void load(), [load]);
+  const playAgain = useCallback(() => void load(sourceRef.current), [load]);
 
   const leave = useCallback(() => {
     runRef.current++;
@@ -179,7 +183,7 @@ export function useSoloGame() {
           usedFifty: game.usedFifty,
         },
       ],
-      question: { text: q.text, options: q.options },
+      question: { text: q.text, options: q.options, category: q.category, difficulty: q.difficulty },
       correctIndex: game.phase === "question" ? null : q.correctIndex,
       timeLeftMs: 0,
       expectedCount: 1,

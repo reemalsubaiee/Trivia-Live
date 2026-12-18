@@ -1,4 +1,14 @@
-import type { QuestionData } from "./opentdb";
+export type Difficulty = "easy" | "medium" | "hard";
+export const DIFFICULTIES: Difficulty[] = ["easy", "medium", "hard"];
+
+/** One question as it comes in: the question, the right answer, the wrong answers, its category and difficulty. */
+export type QuestionData = {
+  question: string;
+  correctAnswer: string;
+  incorrectAnswers: string[];
+  category: string;
+  difficulty: Difficulty;
+};
 
 /** How many new questions each game fetches. */
 export const QUESTIONS_PER_GAME = 5;
@@ -11,6 +21,8 @@ export type Question = {
   text: string;
   options: string[];
   correctIndex: number;
+  category: string;
+  difficulty: Difficulty;
 };
 
 export function shuffle<T>(items: T[]): T[] {
@@ -36,7 +48,7 @@ export function buildQuestions(data: QuestionData[]): Question[] {
     const options = shuffle(q.incorrectAnswers);
     options.splice(correctIndex, 0, q.correctAnswer);
     previous = correctIndex;
-    return { text: q.question, options, correctIndex };
+    return { text: q.question, options, correctIndex, category: q.category, difficulty: q.difficulty };
   });
 }
 
@@ -79,7 +91,7 @@ export type GameSnapshot = {
   total: number;
   players: PlayerView[];
   /** The current question, without the correct answer while it's being answered. */
-  question: { text: string; options: string[] } | null;
+  question: { text: string; options: string[]; category: string; difficulty: Difficulty } | null;
   correctIndex: number | null;
   /** Time left on the clock when the host sent this snapshot. */
   timeLeftMs: number;

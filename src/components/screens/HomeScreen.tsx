@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { QUESTIONS_PER_GAME } from "@/lib/trivia";
+import { SOURCES, type Source } from "@/lib/questionSource";
 import type { SoloGame } from "@/lib/useSoloGame";
 import { sfx } from "@/lib/sounds";
 import { PrimaryButton } from "../ui/Button";
@@ -16,13 +17,14 @@ const RULES = [
 
 export function HomeScreen({ game }: { game: SoloGame }) {
   const [name, setName] = useState("");
+  const [source, setSource] = useState<Source>("live");
   const nameOk = name.trim().length > 0;
 
   function submit(e: FormEvent) {
     e.preventDefault();
     if (!nameOk) return;
     sfx.pop();
-    game.start(name);
+    game.start(name, source);
   }
 
   return (
@@ -82,18 +84,67 @@ export function HomeScreen({ game }: { game: SoloGame }) {
           />
         </label>
 
-        <p className="rounded-2xl bg-indigo-50 px-4 py-3 text-sm font-semibold text-indigo-900">
-          🎲 {QUESTIONS_PER_GAME} questions picked live from{" "}
-          <a href="https://opentdb.com" target="_blank" rel="noreferrer" className="font-bold underline">
-            Open Trivia DB
-          </a>
-          . Answer fast for up to 1000 points each!
-        </p>
+        <OptionGroup label="Questions">
+          {SOURCES.map((s) => (
+            <Choice
+              key={s.id}
+              active={source === s.id}
+              onSelect={() => {
+                sfx.pop();
+                setSource(s.id);
+              }}
+              title={`${s.emoji} ${s.label}`}
+              subtitle={s.blurb}
+            />
+          ))}
+        </OptionGroup>
 
         <PrimaryButton type="submit" disabled={!nameOk}>
           {nameOk ? "Start game ▶" : "Type your name to start"}
         </PrimaryButton>
       </form>
     </div>
+  );
+}
+
+/** A labelled row of choices (radio-style buttons). */
+function OptionGroup({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <fieldset className="flex flex-col gap-1">
+      <legend className="mb-1 text-sm font-bold text-indigo-950">{label}</legend>
+      <div className="grid auto-cols-fr grid-flow-col gap-2">{children}</div>
+    </fieldset>
+  );
+}
+
+/** One choice in an OptionGroup. */
+function Choice({
+  active,
+  onSelect,
+  title,
+  subtitle,
+}: {
+  active: boolean;
+  onSelect: () => void;
+  title: string;
+  subtitle?: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={active}
+      onClick={onSelect}
+      className={`flex flex-col items-center justify-center rounded-2xl border-2 px-2 py-2 text-center transition ${
+        active
+          ? "border-indigo-500 bg-indigo-500 text-white shadow-lg shadow-indigo-500/30"
+          : "border-indigo-100 bg-indigo-50/60 text-indigo-950 hover:border-indigo-300"
+      }`}
+    >
+      <span className="font-display text-base leading-tight font-extrabold">{title}</span>
+      {subtitle && (
+        <span className={`text-xs font-semibold ${active ? "text-white/85" : "text-indigo-900/60"}`}>{subtitle}</span>
+      )}
+    </button>
   );
 }

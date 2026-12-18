@@ -15,14 +15,11 @@ const API = "https://opentdb.com";
 export const CATEGORY_ID = 14;
 export const CATEGORY_NAME = "Entertainment: Television";
 
-/** One question as the game needs it: the question, the right answer and the wrong answers. */
-export type QuestionData = {
-  question: string;
-  correctAnswer: string;
-  incorrectAnswers: string[];
-};
+import type { Difficulty, QuestionData } from "./trivia";
 
 type ApiQuestion = {
+  category: string;
+  difficulty: Difficulty;
   question: string;
   correct_answer: string;
   incorrect_answers: string[];
@@ -97,6 +94,8 @@ export async function fetchQuestions(amount: number): Promise<QuestionData[]> {
           question: decodeURIComponent(q.question),
           correctAnswer: decodeURIComponent(q.correct_answer),
           incorrectAnswers: q.incorrect_answers.map(decodeURIComponent),
+          category: decodeURIComponent(q.category),
+          difficulty: decodeURIComponent(q.difficulty) as Difficulty,
         }));
       case RATE_LIMIT:
         await sleep(RATE_LIMIT_WAIT_MS);
