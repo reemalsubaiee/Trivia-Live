@@ -58,7 +58,9 @@ Rules for every question:
 - Don't repeat or closely reword any question in the "avoid" list.
 - Write in the same language the player used for the topic.
 
-If the topic isn't suitable for a family-friendly game (hateful, sexual, violent in detail, about a private person) or isn't a real topic, set "ok" to false, give a short friendly "reason", and return no questions. Otherwise set "ok" to true and "reason" to "".`;
+Odd or very small topics: always try. If you don't know enough true facts about the exact topic (a single street, a family's favourite team, a small town, a hobby), widen it to the closest things you do know well, and stay accurate: the street's city, area or country; the team's league, rivals, stadium, history and famous players; the hobby's history, rules and famous people. Never make up facts about the small thing itself to fill the gap.
+
+Only refuse if the topic isn't suitable for a family-friendly game (hateful, sexual, violent in detail, or about a private individual who isn't a public figure) or isn't a topic at all (random letters). Then set "ok" to false, give a short friendly "reason", and return no questions. Otherwise set "ok" to true and "reason" to "".`;
 
 const RESPONSE_SCHEMA = {
   type: "object",
