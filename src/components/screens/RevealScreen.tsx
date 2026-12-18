@@ -48,7 +48,11 @@ export function RevealScreen({ room, snap }: ScreenProps) {
         <div className="flex flex-col justify-center gap-3">
           <ResultBanner answered={myChoice !== null} correct={gotIt} points={me?.lastGain ?? 0} />
           <div className="lg:[&>div]:justify-start">
-            <QuestionTags category={snap.question!.category} difficulty={snap.question!.difficulty} />
+            <QuestionTags
+              category={snap.question!.category}
+              difficulty={snap.question!.difficulty}
+              origin={room.origin}
+            />
           </div>
           <p className="text-center font-display text-lg font-bold text-white/90 lg:text-left" dir="auto">
             {snap.question!.text}

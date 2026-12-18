@@ -100,7 +100,10 @@ function notEnough(
 }
 
 /** A game's questions, plus a note for the player if they aren't what was asked for. */
-export type LoadedQuestions = { questions: QuestionData[]; notice: string | null };
+/** Where a game's questions actually came from (shown on every question). */
+export type QuestionOrigin = "live" | "offline-bank" | "mine";
+
+export type LoadedQuestions = { questions: QuestionData[]; notice: string | null; origin: QuestionOrigin };
 
 /**
  * Gets the questions for one game from the chosen source, never ones the
@@ -116,10 +119,10 @@ export async function loadQuestions(
 ): Promise<LoadedQuestions> {
   let result: LoadedQuestions;
   if (settings.source === "mine") {
-    result = { questions: pickMine(settings), notice: null };
+    result = { questions: pickMine(settings), notice: null, origin: "mine" };
   } else {
     try {
-      result = { questions: await fetchLive(settings, onWait), notice: null };
+      result = { questions: await fetchLive(settings, onWait), notice: null, origin: "live" };
     } catch (e) {
       // Open Trivia DB failed (can't be reached, an error, or still busy): use the Offline Bank.
       // Not enough or empty means the category itself is short, so the Offline Bank would be too.
@@ -161,6 +164,7 @@ async function pickBackup(settings: GameSettings, why: string): Promise<LoadedQu
       return {
         questions: shuffle(fresh).slice(0, amount),
         notice: `${why}, so these ${choice} questions come from the Offline Bank.`,
+        origin: "offline-bank",
       };
     }
     // Not enough: count what the Offline Bank has at the other difficulties.
@@ -180,6 +184,7 @@ async function pickBackup(settings: GameSettings, why: string): Promise<LoadedQu
     return {
       questions: shuffle(mine).slice(0, amount),
       notice: `${why} and the Offline Bank couldn't be loaded, so these ${choice} questions come from your own question bank.`,
+      origin: "mine",
     };
   }
   throw new LoadError(

@@ -54,6 +54,7 @@ export function QuestionScreen({ room, snap }: ScreenProps) {
           text={q.text}
           category={q.category}
           difficulty={q.difficulty}
+          origin={room.origin}
         />
 
         <div className="mx-auto grid w-full max-w-5xl gap-3 sm:grid-cols-2 lg:gap-4">

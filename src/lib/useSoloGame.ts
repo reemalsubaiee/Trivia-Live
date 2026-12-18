@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LoadError, type Alternatives, type LoadErrorKind } from "./errors";
-import { loadQuestions, type GameSettings } from "./questionSource";
+import { loadQuestions, type GameSettings, type QuestionOrigin } from "./questionSource";
 import {
   buildQuestions,
   pickFiftyRemovals,
@@ -24,6 +24,8 @@ type Game = {
   questions: Question[];
   /** A note for the player, e.g. that these are your own questions because the server is down. */
   notice: string | null;
+  /** Where the questions came from: live, the Offline Bank, or your own bank. */
+  origin: QuestionOrigin;
   phase: Exclude<Phase, "lobby">;
   qIndex: number;
   score: number;
@@ -88,6 +90,7 @@ export function useSoloGame() {
       setGame({
         questions,
         notice: loaded.notice,
+        origin: loaded.origin,
         phase: "question",
         qIndex: 0,
         score: 0,
@@ -236,6 +239,7 @@ export function useSoloGame() {
     problem,
     retryAt,
     notice: game?.notice ?? null,
+    origin: game?.origin ?? null,
     settings,
     lastName,
     myAnswer,
