@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { RATE_LIMIT_WAIT_MS } from "@/lib/opentdb";
-import { describeChoice, MY_CATEGORIES } from "@/lib/questionSource";
+import { describeSettings, MY_CATEGORIES } from "@/lib/questionSource";
 import type { SoloGame } from "@/lib/useSoloGame";
 import { useTimeLeft } from "@/lib/useTimeLeft";
 import { PrimaryButton } from "../ui/Button";
@@ -19,17 +19,26 @@ export function LoadingFace({ game }: { game: SoloGame }) {
   const waiting = game.retryAt !== null && waitMs > 0;
   const s = game.settings;
   const live = s?.source === "live";
+  const ai = s?.source === "ai";
 
   return (
     <Face
-      emoji={waiting ? "⏳" : live ? "📡" : "📚"}
+      emoji={waiting ? "⏳" : ai ? "🤖" : live ? "📡" : "📚"}
       spin={!waiting}
-      title={waiting ? "The server is busy…" : live ? "Loading fresh questions…" : "Shuffling your questions…"}
+      title={
+        waiting
+          ? "The server is busy…"
+          : ai
+            ? "The AI is writing your questions…"
+            : live
+              ? "Loading fresh questions…"
+              : "Shuffling your questions…"
+      }
       body={
         waiting
           ? `Open Trivia DB needs a moment. Trying again by itself in ${Math.ceil(waitMs / 1000)}s.`
           : s
-            ? `${s.amount} questions · ${describeChoice(s.categoryId, s.difficulty)}`
+            ? `${s.amount} questions · ${describeSettings(s)}${ai ? " · this can take up to half a minute" : ""}`
             : undefined
       }
     >
@@ -51,7 +60,7 @@ export function ErrorFace({ game, message }: { game: SoloGame; message: string }
   return (
     <Face emoji="😵" title="Oops! We couldn't get the questions" body={message}>
       <PrimaryButton onClick={game.playAgain}>Try again 🔁</PrimaryButton>
-      {game.settings?.source === "live" && (
+      {(game.settings?.source === "live" || game.settings?.source === "ai") && (
         <SecondaryButton onClick={() => {
             const id = game.settings?.categoryId ?? null;
             // Your bank has only some categories; otherwise use any of them.
@@ -71,7 +80,7 @@ export function EmptyFace({ game, message }: { game: SoloGame; message: string }
     <Face
       emoji="🤷"
       title="No questions came back"
-      body={`${message} ${s ? `(${describeChoice(s.categoryId, s.difficulty)})` : ""} Try another category or difficulty.`}
+      body={`${message} ${s ? `(${describeSettings(s)})` : ""} Try another ${s?.source === "ai" ? "topic" : "category"} or difficulty.`}
     >
       <PrimaryButton onClick={game.leave}>Change settings ⚙️</PrimaryButton>
       <BackLink onClick={game.playAgain}>Try the same again</BackLink>

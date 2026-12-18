@@ -52,3 +52,8 @@ export function saveToken(token: string | null) {
     // storage blocked: the token lasts until the page is reloaded
   }
 }
+
+/** The last few questions you've had (lowercased), so the AI can avoid repeating them. */
+export function recentSeen(count: number): string[] {
+  return [...seenSet()].slice(-count);
+}

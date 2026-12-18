@@ -5,6 +5,7 @@ const ORIGIN_STYLE: Record<QuestionOrigin, { label: string; className: string }>
   live: { label: "📡 Live", className: "bg-sky-400/90 text-sky-950" },
   "offline-bank": { label: "📦 Offline Bank", className: "bg-amber-300 text-amber-950" },
   mine: { label: "📚 My questions", className: "bg-fuchsia-300/90 text-fuchsia-950" },
+  ai: { label: "🤖 AI", className: "bg-emerald-300 text-emerald-950" },
 };
 
 const DIFFICULTY_STYLE: Record<Difficulty, { label: string; className: string }> = {

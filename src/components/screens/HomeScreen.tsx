@@ -30,6 +30,8 @@ export function HomeScreen({ game }: { game: SoloGame }) {
   const [settings, setSettings] = useState<GameSettings>(game.settings ?? DEFAULT_SETTINGS);
   const [liveCategories, setLiveCategories] = useState<Category[]>(OPENTDB_CATEGORIES);
   const nameOk = name.trim().length > 0;
+  const topicOk = settings.source !== "ai" || settings.topic.trim().length >= 2;
+  const ready = nameOk && topicOk;
 
   // Ask the server for its category list (the built-in copy is used until then, or if it fails).
   useEffect(() => {
@@ -62,9 +64,9 @@ export function HomeScreen({ game }: { game: SoloGame }) {
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    if (!nameOk) return;
+    if (!ready) return;
     sfx.pop();
-    game.start(name, settings);
+    game.start(name, { ...settings, topic: settings.topic.trim() });
   }
 
   return (
@@ -133,21 +135,34 @@ export function HomeScreen({ game }: { game: SoloGame }) {
           ))}
         </OptionGroup>
 
-        <label className="flex flex-col gap-1">
-          <span className="text-sm font-bold text-indigo-950">Category</span>
-          <select
-            value={settings.categoryId ?? ""}
-            onChange={(e) => update({ categoryId: e.target.value === "" ? null : Number(e.target.value) })}
-            className="rounded-2xl border-2 border-indigo-100 bg-indigo-50/60 px-3 py-2 font-bold text-indigo-950 outline-none focus:border-indigo-400"
-          >
-            <option value="">🎲 Any category</option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        {settings.source === "ai" ? (
+          <label className="flex flex-col gap-1">
+            <span className="text-sm font-bold text-indigo-950">Topic (anything you like)</span>
+            <input
+              value={settings.topic}
+              onChange={(e) => setSettings((s) => ({ ...s, topic: e.target.value.slice(0, 80) }))}
+              placeholder="e.g. Kuwaiti history, Formula 1, Harry Potter"
+              dir="auto"
+              className="rounded-2xl border-2 border-indigo-100 bg-indigo-50/60 px-4 py-2 font-bold text-indigo-950 outline-none placeholder:font-semibold placeholder:text-indigo-300 focus:border-indigo-400"
+            />
+          </label>
+        ) : (
+          <label className="flex flex-col gap-1">
+            <span className="text-sm font-bold text-indigo-950">Category</span>
+            <select
+              value={settings.categoryId ?? ""}
+              onChange={(e) => update({ categoryId: e.target.value === "" ? null : Number(e.target.value) })}
+              className="rounded-2xl border-2 border-indigo-100 bg-indigo-50/60 px-3 py-2 font-bold text-indigo-950 outline-none focus:border-indigo-400"
+            >
+              <option value="">🎲 Any category</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
 
         <OptionGroup label="Difficulty">
           {DIFFICULTIES.map((d) => (
@@ -167,8 +182,8 @@ export function HomeScreen({ game }: { game: SoloGame }) {
         </OptionGroup>
 
         <div className="mt-1">
-          <PrimaryButton type="submit" disabled={!nameOk}>
-            {nameOk ? "Start game ▶" : "Type your name to start"}
+          <PrimaryButton type="submit" disabled={!ready}>
+            {!nameOk ? "Type your name to start" : !topicOk ? "Type a topic to start" : "Start game ▶"}
           </PrimaryButton>
         </div>
       </form>

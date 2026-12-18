@@ -1,25 +1,30 @@
 import { MY_QUESTIONS } from "@/data/myQuestions";
 import { LoadError, type Alternatives } from "./errors";
 import { loadBackup } from "./backup";
-import { hasSeen, markSeen } from "./seen";
+import { hasSeen, markSeen, recentSeen } from "./seen";
 import { fetchCounts, fetchQuestions, OPENTDB_CATEGORIES, type Category } from "./opentdb";
 import { DIFFICULTIES, shuffle, type Difficulty, type QuestionData } from "./trivia";
 
-/** Where a game's questions come from. Add new sources (like AI questions) here. */
-export type Source = "mine" | "live";
+/** Where a game's questions come from. Add new sources here. */
+export type Source = "mine" | "live" | "ai";
 
 export const SOURCES: { id: Source; emoji: string; label: string; blurb: string }[] = [
   { id: "mine", emoji: "📚", label: "My questions", blurb: "From your own question bank" },
   { id: "live", emoji: "📡", label: "Live questions", blurb: "Fresh from Open Trivia DB" },
+  { id: "ai", emoji: "🤖", label: "AI questions", blurb: "Any topic you type" },
 ];
 
 /** How many questions a game can have. */
 export const QUESTION_COUNTS = [5, 10, 15] as const;
 
-/** Everything the player picks on the start screen. A null category means any category. */
+/**
+ * Everything the player picks on the start screen. A null category means any
+ * category. `topic` is what the player typed for AI questions.
+ */
 export type GameSettings = {
   source: Source;
   categoryId: number | null;
+  topic: string;
   difficulty: Difficulty;
   amount: number;
 };
@@ -27,6 +32,7 @@ export type GameSettings = {
 export const DEFAULT_SETTINGS: GameSettings = {
   source: "live",
   categoryId: 14,
+  topic: "",
   difficulty: "easy",
   amount: 5,
 };
@@ -64,6 +70,12 @@ export function describeChoice(categoryId: number | null, difficulty: Difficulty
   return `${categoryName(categoryId)} · ${difficulty[0].toUpperCase()}${difficulty.slice(1)}`;
 }
 
+/** "Geography · Hard", or for AI questions "Kuwaiti history · Hard". */
+export function describeSettings(s: GameSettings): string {
+  if (s.source === "ai") return `${s.topic} · ${s.difficulty[0].toUpperCase()}${s.difficulty.slice(1)}`;
+  return describeChoice(s.categoryId, s.difficulty);
+}
+
 /** Choices that would work instead, given how many questions each difficulty has. */
 function alternativesFrom(
   counts: Record<Difficulty, number> | null,
@@ -99,9 +111,10 @@ function notEnough(
   );
 }
 
-/** A game's questions, plus a note for the player if they aren't what was asked for. */
 /** Where a game's questions actually came from (shown on every question). */
-export type QuestionOrigin = "live" | "offline-bank" | "mine";
+export type QuestionOrigin = "live" | "offline-bank" | "mine" | "ai";
+
+/** A game's questions, plus a note for the player if they aren't what was asked for. */
 
 export type LoadedQuestions = { questions: QuestionData[]; notice: string | null; origin: QuestionOrigin };
 
@@ -120,6 +133,8 @@ export async function loadQuestions(
   let result: LoadedQuestions;
   if (settings.source === "mine") {
     result = { questions: pickMine(settings), notice: null, origin: "mine" };
+  } else if (settings.source === "ai") {
+    result = { questions: await fetchAi(settings), notice: null, origin: "ai" };
   } else {
     try {
       result = { questions: await fetchLive(settings, onWait), notice: null, origin: "live" };
@@ -237,6 +252,40 @@ async function fetchLive(settings: GameSettings, onWait?: (waitMs: number) => vo
   const fresh = questions.filter((q) => !hasSeen(q.question));
   if (fresh.length < amount) {
     throw notEnough("There aren't enough new questions left", settings, null, categoryId !== null);
+  }
+  return fresh;
+}
+
+/**
+ * Asks this site's /api/ai-questions route to have an AI write questions about
+ * the player's topic. The OpenRouter key never leaves the server.
+ */
+async function fetchAi(settings: GameSettings): Promise<QuestionData[]> {
+  const { topic, difficulty, amount } = settings;
+  let res: Response;
+  try {
+    res = await fetch("/api/ai-questions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ topic, difficulty, amount, avoid: recentSeen(40) }),
+      signal: AbortSignal.timeout(65_000),
+    });
+  } catch {
+    throw new LoadError("unreachable", "Couldn't reach the AI. Check your internet and try again.");
+  }
+  let data: { questions?: QuestionData[]; error?: string };
+  try {
+    data = await res.json();
+  } catch {
+    throw new LoadError("server", "The AI's answer couldn't be read. Try again.");
+  }
+  if (!res.ok || !data.questions) {
+    throw new LoadError("server", data.error ?? `The AI had a problem (error ${res.status}).`);
+  }
+  // The AI was told which questions to avoid; this catches any it repeated anyway.
+  const fresh = data.questions.filter((q) => !hasSeen(q.question));
+  if (fresh.length === 0) {
+    throw new LoadError("empty", "The AI only came up with questions you've already had. Try again, or a new topic.");
   }
   return fresh;
 }
