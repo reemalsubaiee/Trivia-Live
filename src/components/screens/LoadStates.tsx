@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { RATE_LIMIT_WAIT_MS } from "@/lib/opentdb";
 import { describeChoice } from "@/lib/questionSource";
 import type { SoloGame } from "@/lib/useSoloGame";
 import { useTimeLeft } from "@/lib/useTimeLeft";
@@ -13,7 +14,8 @@ import { PrimaryButton } from "../ui/Button";
 
 /** Loading: the questions are on the way. Shows a countdown while the server asks us to wait. */
 export function LoadingFace({ game }: { game: SoloGame }) {
-  const waitMs = useTimeLeft(game.retryAt);
+  // Capped: on the first render the clock can lag behind for a moment.
+  const waitMs = Math.min(useTimeLeft(game.retryAt), RATE_LIMIT_WAIT_MS);
   const waiting = game.retryAt !== null && waitMs > 0;
   const s = game.settings;
   const live = s?.source === "live";
@@ -25,7 +27,7 @@ export function LoadingFace({ game }: { game: SoloGame }) {
       title={waiting ? "The server is busy…" : live ? "Loading fresh questions…" : "Shuffling your questions…"}
       body={
         waiting
-          ? `Open Trivia DB asked us to slow down. Trying again by itself in ${Math.ceil(waitMs / 1000)}s.`
+          ? `Open Trivia DB needs a moment. Trying again by itself in ${Math.ceil(waitMs / 1000)}s.`
           : s
             ? `${s.amount} questions · ${describeChoice(s.categoryId, s.difficulty)}`
             : undefined

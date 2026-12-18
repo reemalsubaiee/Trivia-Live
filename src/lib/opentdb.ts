@@ -50,7 +50,7 @@ export const OPENTDB_CATEGORIES: Category[] = [
 /** Gets the category list from the server, or the built-in copy if it can't be reached. */
 export async function fetchCategories(): Promise<Category[]> {
   try {
-    const data = await getJson<{ trivia_categories: Category[] }>(`${API}/api_category.php`);
+    const data = await getJson<{ trivia_categories: Category[] }>(`${API}/api_category.php`, QUICK_TIMEOUT_MS);
     return data.trivia_categories.length > 0 ? data.trivia_categories : OPENTDB_CATEGORIES;
   } catch {
     return OPENTDB_CATEGORIES;
@@ -81,8 +81,12 @@ const RATE_LIMIT = 5;
 export const RATE_LIMIT_WAIT_MS = 5500;
 /** How many times to wait and retry when the server says "too many requests". */
 const MAX_BUSY_RETRIES = 3;
-/** Give up on a request that takes longer than this. */
-const FETCH_TIMEOUT_MS = 10_000;
+/** Of those, how many may be replies the browser hid from us (see NoAnswer). */
+const MAX_HIDDEN_RETRIES = 1;
+/** Give up on a questions request that takes longer than this. */
+const FETCH_TIMEOUT_MS = 8_000;
+/** Small extras (category list, token, counts) give up sooner. */
+const QUICK_TIMEOUT_MS = 4_000;
 
 let token: string | null = null;
 let tokenLoaded = false;
@@ -102,15 +106,26 @@ async function getToken(): Promise<string | null> {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** The server said "too many requests" with an HTTP 429. */
+/** The server said "too many requests" with an HTTP 429 we could read. */
 class RateLimited extends Error {}
 
-async function getJson<T>(url: string): Promise<T> {
+/**
+ * No reply we could read. Open Trivia DB sends its HTTP 429 "too many requests"
+ * without CORS headers, so the browser hides it and it looks like a network
+ * error. When we seem to be online, treat it as "busy" and retry a couple of
+ * times before deciding the server can't be reached.
+ */
+class NoAnswer extends Error {}
+
+async function getJson<T>(url: string, timeoutMs = FETCH_TIMEOUT_MS): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
-  } catch {
-    throw new LoadError("unreachable", "Couldn't reach Open Trivia DB.");
+    res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(timeoutMs) });
+  } catch (e) {
+    const timedOut = e instanceof DOMException && e.name === "TimeoutError";
+    const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+    if (timedOut || offline) throw new LoadError("unreachable", "Couldn't reach Open Trivia DB.");
+    throw new NoAnswer();
   }
   if (res.status === 429) throw new RateLimited();
   if (!res.ok) throw new LoadError("server", `Open Trivia DB had a problem on its side (error ${res.status}).`);
@@ -125,6 +140,7 @@ async function requestToken(): Promise<string | null> {
   try {
     const data = await getJson<{ response_code: number; token?: string }>(
       `${API}/api_token.php?command=request`,
+      QUICK_TIMEOUT_MS,
     );
     return data.response_code === OK && data.token ? data.token : null;
   } catch {
@@ -155,6 +171,7 @@ export async function fetchQuestions(
   await getToken();
 
   let busyRetries = 0;
+  let hiddenRetries = 0;
   const waitAndRetry = async () => {
     if (busyRetries++ >= MAX_BUSY_RETRIES) {
       throw new LoadError("server", "Open Trivia DB is busy right now. Give it a moment and try again.");
@@ -179,6 +196,11 @@ export async function fetchQuestions(
       data = await getJson<ApiResponse>(`${API}/api.php?${params}`);
     } catch (e) {
       if (e instanceof RateLimited) {
+        await waitAndRetry();
+        continue;
+      }
+      if (e instanceof NoAnswer) {
+        if (hiddenRetries++ >= MAX_HIDDEN_RETRIES) throw new LoadError("unreachable", "Couldn't reach Open Trivia DB.");
         await waitAndRetry();
         continue;
       }
@@ -221,7 +243,7 @@ export async function fetchCounts(categoryId: number): Promise<Record<Difficulty
         total_medium_question_count: number;
         total_hard_question_count: number;
       };
-    }>(`${API}/api_count.php?category=${categoryId}`);
+    }>(`${API}/api_count.php?category=${categoryId}`, QUICK_TIMEOUT_MS);
     const c = data.category_question_count;
     if (!c) return null;
     return {
