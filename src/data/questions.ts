@@ -1,84 +1,66 @@
-// Local dummy questions for the "Entertainment: Film" category.
-// Add more entries here; each game picks 5 at random.
+// The question bank for the Kuwaiti TV shows round.
+// Each game picks 5 of these at random and shuffles their answer choices.
+// To add a question, add an entry with the question, the right answer and 3 wrong answers.
 
 export type QuestionData = {
   question: string;
   correctAnswer: string;
   incorrectAnswers: [string, string, string];
-  difficulty: "easy" | "medium" | "hard";
 };
 
-export const FILM_QUESTIONS: QuestionData[] = [
+export const KUWAITI_TV_QUESTIONS: QuestionData[] = [
   {
-    question: "Which film won the Academy Award for Best Picture at the 1998 Oscars?",
-    correctAnswer: "Titanic",
-    incorrectAnswers: ["Good Will Hunting", "L.A. Confidential", "As Good as It Gets"],
-    difficulty: "medium",
+    question:
+      "In the classic comedy \"Darb Al Zalag\" (درب الزلق), which actor played Hussain bin Aqool?",
+    correctAnswer: "Abdulhussain Abdulredha",
+    incorrectAnswers: ["Saad Al Faraj", "Khalid Al Nafisi", "Ghanim Al Saleh"],
   },
   {
-    question: "Who directed the 1993 film \"Jurassic Park\"?",
-    correctAnswer: "Steven Spielberg",
-    incorrectAnswers: ["James Cameron", "George Lucas", "Robert Zemeckis"],
-    difficulty: "easy",
+    question: "In which year did \"Darb Al Zalag\" first air?",
+    correctAnswer: "1977",
+    incorrectAnswers: ["1965", "1986", "1994"],
   },
   {
-    question: "In \"The Wizard of Oz\" (1939), what color are Dorothy's slippers?",
-    correctAnswer: "Red",
-    incorrectAnswers: ["Silver", "Gold", "Green"],
-    difficulty: "easy",
+    question:
+      "\"Iftah Ya Simsim\" (افتح يا سمسم), made in Kuwait, is the Arabic version of which children's show?",
+    correctAnswer: "Sesame Street",
+    incorrectAnswers: ["The Muppet Show", "Barney & Friends", "Teletubbies"],
   },
   {
-    question: "Which character does Elijah Wood play in \"The Lord of the Rings\" films?",
-    correctAnswer: "Frodo Baggins",
-    incorrectAnswers: ["Samwise Gamgee", "Bilbo Baggins", "Peregrin Took"],
-    difficulty: "easy",
+    question: "In \"Iftah Ya Simsim\", what kind of animal is Noman (نعمان)?",
+    correctAnswer: "A camel",
+    incorrectAnswers: ["A parrot", "A falcon", "A horse"],
   },
   {
-    question: "Which actor played the Joker in \"The Dark Knight\" (2008)?",
-    correctAnswer: "Heath Ledger",
-    incorrectAnswers: ["Jack Nicholson", "Joaquin Phoenix", "Jared Leto"],
-    difficulty: "easy",
+    question:
+      "The 2016 drama \"Saq Al Bamboo\" (ساق البامبو) is based on a prize-winning novel by which Kuwaiti author?",
+    correctAnswer: "Saud Alsanousi",
+    incorrectAnswers: ["Ismail Fahd Ismail", "Taleb Alrefai", "Laila Al-Othman"],
   },
   {
-    question: "Which 1994 Disney animated film features the song \"Hakuna Matata\"?",
-    correctAnswer: "The Lion King",
-    incorrectAnswers: ["Aladdin", "Pocahontas", "Mulan"],
-    difficulty: "easy",
+    question: "In which year did \"Iftah Ya Simsim\" first air?",
+    correctAnswer: "1979",
+    incorrectAnswers: ["1969", "1988", "1995"],
   },
   {
-    question: "In \"Back to the Future\", how fast must the DeLorean go to travel through time?",
-    correctAnswer: "88 mph",
-    incorrectAnswers: ["75 mph", "99 mph", "121 mph"],
-    difficulty: "easy",
+    question:
+      "In \"Saq Al Bamboo\", the hero has a Kuwaiti father. Which country is his mother from?",
+    correctAnswer: "The Philippines",
+    incorrectAnswers: ["India", "Indonesia", "Thailand"],
   },
   {
-    question: "Who composed the score for \"Star Wars\" (1977)?",
-    correctAnswer: "John Williams",
-    incorrectAnswers: ["Hans Zimmer", "Ennio Morricone", "Howard Shore"],
-    difficulty: "medium",
+    question: "The novel behind \"Saq Al Bamboo\" won which award in 2013?",
+    correctAnswer: "The International Prize for Arabic Fiction",
+    incorrectAnswers: ["The Nobel Prize in Literature", "The Booker Prize", "The Pulitzer Prize"],
   },
   {
-    question: "Which film features the line \"Here's looking at you, kid\"?",
-    correctAnswer: "Casablanca",
-    incorrectAnswers: ["Gone with the Wind", "Citizen Kane", "The Maltese Falcon"],
-    difficulty: "medium",
+    question: "Which nickname is the \"Darb Al Zalag\" star Abdulhussain Abdulredha known by?",
+    correctAnswer: "Bu Adnan",
+    incorrectAnswers: ["Bu Saad", "Bu Khalid", "Bu Fahad"],
   },
   {
-    question: "In \"The Matrix\" (1999), which color pill does Neo take?",
-    correctAnswer: "Red",
-    incorrectAnswers: ["Blue", "Green", "Yellow"],
-    difficulty: "easy",
-  },
-  {
-    question: "Which Stanley Kubrick film is based on a Stephen King novel?",
-    correctAnswer: "The Shining",
-    incorrectAnswers: ["Eyes Wide Shut", "2001: A Space Odyssey", "Dr. Strangelove"],
-    difficulty: "medium",
-  },
-  {
-    question: "In \"Finding Nemo\" (2003), what kind of fish is Nemo?",
-    correctAnswer: "Clownfish",
-    incorrectAnswers: ["Blue tang", "Goldfish", "Angelfish"],
-    difficulty: "easy",
+    question: "Who played Saad, Hussain's brother, in \"Darb Al Zalag\"?",
+    correctAnswer: "Saad Al Faraj",
+    incorrectAnswers: ["Abdulhussain Abdulredha", "Khalid Al Nafisi", "Dawood Hussain"],
   },
 ];
