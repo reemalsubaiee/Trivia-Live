@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { RATE_LIMIT_WAIT_MS } from "@/lib/opentdb";
-import { describeChoice } from "@/lib/questionSource";
+import { describeChoice, MY_CATEGORIES } from "@/lib/questionSource";
 import type { SoloGame } from "@/lib/useSoloGame";
 import { useTimeLeft } from "@/lib/useTimeLeft";
 import { PrimaryButton } from "../ui/Button";
@@ -51,6 +51,14 @@ export function ErrorFace({ game, message }: { game: SoloGame; message: string }
   return (
     <Face emoji="😵" title="Oops! We couldn't get the questions" body={message}>
       <PrimaryButton onClick={game.playAgain}>Try again 🔁</PrimaryButton>
+      {game.settings?.source === "live" && (
+        <SecondaryButton onClick={() => {
+            const id = game.settings?.categoryId ?? null;
+            // Your bank has only some categories; otherwise use any of them.
+            const keep = id !== null && MY_CATEGORIES.some((c) => c.id === id);
+            game.retryWith({ source: "mine", categoryId: keep ? id : null });
+          }}>📚 Play my questions instead</SecondaryButton>
+      )}
       <BackLink onClick={game.leave}>Change settings</BackLink>
     </Face>
   );

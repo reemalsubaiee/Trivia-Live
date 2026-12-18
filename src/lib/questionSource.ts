@@ -95,19 +95,69 @@ function notEnough(
   );
 }
 
+/** A game's questions, plus a note for the player if they aren't what was asked for. */
+export type LoadedQuestions = { questions: QuestionData[]; notice: string | null };
+
 /**
  * Gets the questions for one game from the chosen source, never ones the
  * player has already had this session. `onWait` is told when the server is
- * busy and the game is waiting to try again. Throws a LoadError when there
- * are no questions, or not enough, to play.
+ * busy and the game is waiting to try again. If Open Trivia DB can't be
+ * reached, it plays your own questions instead and says so in `notice`.
+ * Throws a LoadError when there are no questions, or not enough, to play.
  */
 export async function loadQuestions(
   settings: GameSettings,
   onWait?: (waitMs: number) => void,
-): Promise<QuestionData[]> {
-  const questions = settings.source === "mine" ? pickMine(settings) : await fetchLive(settings, onWait);
-  markSeen(questions.map((q) => q.question));
-  return questions;
+): Promise<LoadedQuestions> {
+  let result: LoadedQuestions;
+  if (settings.source === "mine") {
+    result = { questions: pickMine(settings), notice: null };
+  } else {
+    try {
+      result = { questions: await fetchLive(settings, onWait), notice: null };
+    } catch (e) {
+      if (!(e instanceof LoadError && e.kind === "unreachable")) throw e;
+      result = pickBackup(settings);
+    }
+  }
+  markSeen(result.questions.map((q) => q.question));
+  return result;
+}
+
+/**
+ * Open Trivia DB can't be reached: use your own unplayed questions, as close to
+ * the choice as possible. Same category and difficulty first, then the same
+ * category, then the same difficulty, then anything.
+ */
+function pickBackup(settings: GameSettings): LoadedQuestions {
+  const { categoryId, difficulty, amount } = settings;
+  const tiers = [
+    myMatches(categoryId, difficulty),
+    myMatches(categoryId, null),
+    myMatches(null, difficulty),
+    myMatches(null, null),
+  ];
+  const picked: QuestionData[] = [];
+  for (const tier of tiers) {
+    for (const q of shuffle(tier)) {
+      if (picked.length >= amount) break;
+      if (!picked.includes(q)) picked.push(q);
+    }
+  }
+  if (picked.length === 0) {
+    throw new LoadError(
+      "unreachable",
+      "Couldn't reach Open Trivia DB, and you've already played all of your own questions this session.",
+    );
+  }
+
+  const exact = picked.every(
+    (q) => q.difficulty === difficulty && (categoryId === null || q.category === categoryName(categoryId)),
+  );
+  const parts = ["Couldn't reach Open Trivia DB, so you're playing your own questions instead."];
+  if (!exact) parts.push(`Some are from other categories or difficulties than ${describeChoice(categoryId, difficulty)}.`);
+  if (picked.length < amount) parts.push(`You have ${picked.length} left, so this game is ${picked.length} questions.`);
+  return { questions: shuffle(picked), notice: parts.join(" ") };
 }
 
 function pickMine(settings: GameSettings): QuestionData[] {

@@ -22,6 +22,8 @@ export type Me = { id: string; name: string };
 
 type Game = {
   questions: Question[];
+  /** A note for the player, e.g. that these are your own questions because the server is down. */
+  notice: string | null;
   phase: Exclude<Phase, "lobby">;
   qIndex: number;
   score: number;
@@ -80,10 +82,12 @@ export function useSoloGame() {
       if (run === runRef.current) setRetryAt(waitMs > 0 ? Date.now() + waitMs : null);
     };
     try {
-      const questions = buildQuestions(await loadQuestions(chosen, onWait));
+      const loaded = await loadQuestions(chosen, onWait);
+      const questions = buildQuestions(loaded.questions);
       if (run !== runRef.current) return;
       setGame({
         questions,
+        notice: loaded.notice,
         phase: "question",
         qIndex: 0,
         score: 0,
@@ -231,6 +235,7 @@ export function useSoloGame() {
     loading,
     problem,
     retryAt,
+    notice: game?.notice ?? null,
     settings,
     lastName,
     myAnswer,

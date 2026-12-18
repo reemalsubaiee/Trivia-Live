@@ -5,6 +5,7 @@ import { useTimeLeft } from "@/lib/useTimeLeft";
 import { sfx } from "@/lib/sounds";
 import { AnswerOption, type AnswerState } from "../game/AnswerOption";
 import { FiftyFiftyButton } from "../game/FiftyFiftyButton";
+import { NoticeBanner } from "../game/NoticeBanner";
 import { QuestionHeading } from "../game/QuestionHeading";
 import { ScoreBadge, TopBar } from "../game/TopBar";
 import { TimerRing } from "../ui/TimerRing";
@@ -37,12 +38,14 @@ export function QuestionScreen({ room, snap }: ScreenProps) {
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-4 lg:gap-6">
+    <div className={`flex flex-1 flex-col gap-4 ${room.notice ? "lg:gap-3" : "lg:gap-6"}`}>
       <TopBar
         onLeave={room.leave}
         center={<TimerRing timeLeftMs={timeLeftMs} />}
         right={<ScoreBadge score={me?.score ?? 0} />}
       />
+
+      {room.notice && <NoticeBanner notice={room.notice} first={snap.qIndex === 0} />}
 
       <div className="flex flex-1 flex-col justify-center gap-4 lg:gap-8">
         <QuestionHeading
