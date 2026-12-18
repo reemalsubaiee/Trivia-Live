@@ -1,9 +1,12 @@
 "use client";
 
 import { useTriviaRoom } from "@/lib/useTriviaRoom";
-import { FinalScreen, LobbyScreen, QuestionScreen, RevealScreen } from "./GameScreens";
-import { HomeScreen } from "./HomeScreen";
-import { PrimaryButton } from "./ui";
+import { FinalScreen } from "./screens/FinalScreen";
+import { HomeScreen } from "./screens/HomeScreen";
+import { LobbyScreen } from "./screens/LobbyScreen";
+import { QuestionScreen } from "./screens/QuestionScreen";
+import { RevealScreen } from "./screens/RevealScreen";
+import { PrimaryButton } from "./ui/Button";
 
 export function TriviaApp() {
   const room = useTriviaRoom();
