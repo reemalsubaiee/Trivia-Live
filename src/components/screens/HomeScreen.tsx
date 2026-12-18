@@ -23,6 +23,18 @@ const RULES = [
   { emoji: "🗂️", text: "24 categories" },
 ];
 
+/** One-tap topics for AI questions. The player can still type anything. */
+const QUICK_TOPICS = [
+  { emoji: "⚽", topic: "Sports" },
+  { emoji: "🏛️", topic: "History" },
+  { emoji: "🎬", topic: "Movies" },
+  { emoji: "🇰🇼", topic: "Kuwait" },
+  { emoji: "🔬", topic: "Science" },
+  { emoji: "🎵", topic: "Music" },
+  { emoji: "🌍", topic: "Geography" },
+  { emoji: "🐾", topic: "Animals" },
+];
+
 const DIFFICULTY_LABELS = { easy: "😊 Easy", medium: "🤔 Medium", hard: "🔥 Hard" } as const;
 
 export function HomeScreen({ game }: { game: SoloGame }) {
@@ -136,16 +148,41 @@ export function HomeScreen({ game }: { game: SoloGame }) {
         </OptionGroup>
 
         {settings.source === "ai" ? (
-          <label className="flex flex-col gap-1">
-            <span className="text-sm font-bold text-indigo-950">Topic (anything you like)</span>
-            <input
-              value={settings.topic}
-              onChange={(e) => setSettings((s) => ({ ...s, topic: e.target.value.slice(0, 80) }))}
-              placeholder="e.g. Kuwaiti history, Formula 1, Harry Potter"
-              dir="auto"
-              className="rounded-2xl border-2 border-indigo-100 bg-indigo-50/60 px-4 py-2 font-bold text-indigo-950 outline-none placeholder:font-semibold placeholder:text-indigo-300 focus:border-indigo-400"
-            />
-          </label>
+          <div className="flex flex-col gap-1.5">
+            <label className="flex flex-col gap-1">
+              <span className="text-sm font-bold text-indigo-950">Topic (anything you like)</span>
+              <input
+                value={settings.topic}
+                onChange={(e) => setSettings((s) => ({ ...s, topic: e.target.value.slice(0, 80) }))}
+                placeholder="e.g. Kuwaiti history, Formula 1, Harry Potter"
+                dir="auto"
+                className="rounded-2xl border-2 border-indigo-100 bg-indigo-50/60 px-4 py-2 font-bold text-indigo-950 outline-none placeholder:font-semibold placeholder:text-indigo-300 focus:border-indigo-400"
+              />
+            </label>
+            <div role="group" aria-label="Quick topics" className="flex flex-wrap gap-1.5">
+              {QUICK_TOPICS.map((t) => {
+                const active = settings.topic.trim().toLowerCase() === t.topic.toLowerCase();
+                return (
+                  <button
+                    key={t.topic}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      sfx.pop();
+                      setSettings((s) => ({ ...s, topic: t.topic }));
+                    }}
+                    className={`rounded-full px-2.5 py-1 text-xs font-extrabold transition ${
+                      active
+                        ? "bg-indigo-500 text-white shadow"
+                        : "bg-indigo-50 text-indigo-900 ring-1 ring-indigo-100 hover:bg-indigo-100"
+                    }`}
+                  >
+                    {t.emoji} {t.topic}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         ) : (
           <label className="flex flex-col gap-1">
             <span className="text-sm font-bold text-indigo-950">Category</span>
