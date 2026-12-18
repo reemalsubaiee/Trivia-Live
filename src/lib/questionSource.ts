@@ -272,7 +272,7 @@ async function fetchAi(settings: GameSettings): Promise<QuestionData[]> {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ topic, difficulty, amount, language, avoid: recentSeen(40) }),
-      signal: AbortSignal.timeout(65_000),
+      signal: AbortSignal.timeout(95_000),
     });
   } catch {
     throw new LoadError("unreachable", "Couldn't reach the AI. Check your internet and try again.");

@@ -13,13 +13,18 @@
 
 import type { Difficulty, QuestionData } from "@/lib/trivia";
 
-/** Writing 15 questions can take a while; allow up to a minute. */
-export const maxDuration = 60;
+/** Writing 15 hard questions (especially in Arabic) can take most of a minute. */
+export const maxDuration = 90;
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 /** Accurate facts matter most for trivia. Set OPENROUTER_MODEL to use another model. */
 const DEFAULT_MODEL = "anthropic/claude-sonnet-5.5";
-const AI_TIMEOUT_MS = 55_000;
+const AI_TIMEOUT_MS = 80_000;
+/**
+ * Room for the answer, including the model's thinking. Arabic needs more than
+ * English, and 15 questions with explanations can use ~5,000 tokens.
+ */
+const MAX_TOKENS = 16_000;
 
 const DIFFICULTIES: Difficulty[] = ["easy", "medium", "hard"];
 const AMOUNTS = [5, 10, 15];
@@ -165,6 +170,10 @@ const MESSAGES = {
     en: "The AI service had a problem (error {status}).",
     ar: "حدثت مشكلة في خدمة الذكاء الاصطناعي (خطأ {status}).",
   },
+  tooLong: {
+    en: "The AI's answer got too long and was cut off. Try again, or ask for fewer questions.",
+    ar: "أصبح رد الذكاء الاصطناعي طويلاً جداً وانقطع. حاول مرة أخرى أو اطلب أسئلة أقل.",
+  },
   unreadableAnswer: {
     en: "The AI's answer couldn't be read. Try again.",
     ar: "تعذّرت قراءة رد الذكاء الاصطناعي. حاول مرة أخرى.",
@@ -248,7 +257,10 @@ export async function POST(request: Request) {
           json_schema: { name: "trivia_questions", strict: true, schema: RESPONSE_SCHEMA },
         },
         temperature: 0.5,
-        max_tokens: 6000,
+        max_tokens: MAX_TOKENS,
+        // The model thinks before answering. Medium keeps it accurate and complete;
+        // left at its default it could spend the whole budget thinking and write nothing.
+        reasoning: { effort: "medium" },
       }),
     });
   } catch (e) {
@@ -265,8 +277,12 @@ export async function POST(request: Request) {
 
   let reply: AiReply;
   try {
-    const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-    reply = JSON.parse(data.choices?.[0]?.message?.content ?? "") as AiReply;
+    const data = (await res.json()) as {
+      choices?: { finish_reason?: string; message?: { content?: string } }[];
+    };
+    const choice = data.choices?.[0];
+    if (choice?.finish_reason === "length") return fail(502, message(lang, "tooLong"));
+    reply = JSON.parse(choice?.message?.content ?? "") as AiReply;
   } catch {
     return fail(502, message(lang, "unreadableAnswer"));
   }
