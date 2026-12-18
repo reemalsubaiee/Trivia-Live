@@ -45,7 +45,13 @@ export function QuestionScreen({ room, snap }: ScreenProps) {
       />
 
       <div className="flex flex-1 flex-col justify-center gap-4 lg:gap-8">
-        <QuestionHeading number={snap.qIndex + 1} total={snap.total} text={q.text} />
+        <QuestionHeading
+          number={snap.qIndex + 1}
+          total={snap.total}
+          text={q.text}
+          category={q.category}
+          difficulty={q.difficulty}
+        />
 
         <div className="mx-auto grid w-full max-w-5xl gap-3 sm:grid-cols-2 lg:gap-4">
           {q.options.map((option, i) => (

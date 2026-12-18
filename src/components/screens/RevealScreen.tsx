@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { MAX_POINTS } from "@/lib/trivia";
 import { sfx } from "@/lib/sounds";
 import { AnswerOption, type AnswerState } from "../game/AnswerOption";
+import { QuestionTags } from "../game/QuestionHeading";
 import { HostAction } from "../game/HostAction";
 import { ResultBanner } from "../game/ResultBanner";
 import { ScoreBadge, TopBar } from "../game/TopBar";
@@ -46,6 +47,9 @@ export function RevealScreen({ room, snap }: ScreenProps) {
       <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:gap-6">
         <div className="flex flex-col justify-center gap-3">
           <ResultBanner answered={myChoice !== null} correct={gotIt} points={me?.lastGain ?? 0} />
+          <div className="lg:[&>div]:justify-start">
+            <QuestionTags category={snap.question!.category} difficulty={snap.question!.difficulty} />
+          </div>
           <p className="text-center font-display text-lg font-bold text-white/90 lg:text-left" dir="auto">
             {snap.question!.text}
           </p>
