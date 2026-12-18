@@ -1,10 +1,10 @@
 import type { Difficulty, QuestionData } from "./trivia";
 
 /*
- * A saved copy of Open Trivia DB, served by this site from public/backup/
- * (made by scripts/download-backup.mjs). Used when Open Trivia DB itself
- * can't be reached, so the game can still stay in the player's category and
- * difficulty.
+ * The Offline Bank: Open Trivia DB's questions downloaded ahead of time and
+ * served by this site from public/backup/ (made by scripts/download-backup.mjs).
+ * Used when Open Trivia DB itself fails, so the game can still stay in the
+ * player's category and difficulty.
  *
  * Files are loaded on demand and kept in memory. The start screen preloads
  * the file for the current choice, so it's ready even if the connection drops.

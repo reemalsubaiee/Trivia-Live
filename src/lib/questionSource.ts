@@ -85,7 +85,7 @@ function notEnough(
   settings: GameSettings,
   counts: Record<Difficulty, number> | null,
   anyCategory: boolean,
-  /** Whether the counts are exact (your bank, the saved copy) or the server's rough totals. */
+  /** Whether the counts are exact (your bank, the Offline Bank) or the server's rough totals. */
   exact = settings.source === "mine",
 ) {
   const { categoryId, difficulty, amount } = settings;
@@ -106,7 +106,7 @@ export type LoadedQuestions = { questions: QuestionData[]; notice: string | null
  * Gets the questions for one game from the chosen source, never ones the
  * player has already had this session. `onWait` is told when the server is
  * busy and the game is waiting to try again. If Open Trivia DB can't be
- * reached, it uses the saved copy (or your own questions) for the same
+ * reached or fails, it uses the Offline Bank (or your own questions) for the same
  * category and difficulty, and says so in `notice`.
  * Throws a LoadError when there are no questions, or not enough, to play.
  */
@@ -121,8 +121,10 @@ export async function loadQuestions(
     try {
       result = { questions: await fetchLive(settings, onWait), notice: null };
     } catch (e) {
-      if (!(e instanceof LoadError && e.kind === "unreachable")) throw e;
-      result = await pickBackup(settings);
+      // Open Trivia DB failed (can't be reached, an error, or still busy): use the Offline Bank.
+      // Not enough or empty means the category itself is short, so the Offline Bank would be too.
+      if (!(e instanceof LoadError && (e.kind === "unreachable" || e.kind === "server"))) throw e;
+      result = await pickBackup(settings, e.kind === "unreachable" ? "Couldn't reach Open Trivia DB" : "Open Trivia DB isn't working right now");
     }
   }
   markSeen(result.questions.map((q) => q.question));
@@ -138,15 +140,15 @@ function unseenCounts(list: QuestionData[]): Record<Difficulty, number> {
 
 /**
  * Open Trivia DB can't be reached. Stay in the chosen category and difficulty:
- * 1. the saved copy of Open Trivia DB (public/backup), else
- * 2. your own questions, if the saved copy can't be loaded either (e.g. offline).
+ * 1. the Offline Bank: Open Trivia DB's questions downloaded ahead of time (public/backup), else
+ * 2. your own questions, if the Offline Bank can't be loaded either (e.g. the player is offline).
  * If there aren't enough, say so and offer the difficulties that do have enough.
  */
-async function pickBackup(settings: GameSettings): Promise<LoadedQuestions> {
+async function pickBackup(settings: GameSettings, why: string): Promise<LoadedQuestions> {
   const { categoryId, difficulty, amount } = settings;
   const choice = describeChoice(categoryId, difficulty);
 
-  // 1. The saved copy of Open Trivia DB.
+  // 1. The Offline Bank.
   let saved: QuestionData[] | null = null;
   try {
     saved = await loadBackup(categoryId, difficulty);
@@ -158,10 +160,10 @@ async function pickBackup(settings: GameSettings): Promise<LoadedQuestions> {
     if (fresh.length >= amount) {
       return {
         questions: shuffle(fresh).slice(0, amount),
-        notice: `Couldn't reach Open Trivia DB, so these ${choice} questions come from a saved copy of it.`,
+        notice: `${why}, so these ${choice} questions come from the Offline Bank.`,
       };
     }
-    // Not enough: count what the saved copy has at the other difficulties.
+    // Not enough: count what the Offline Bank has at the other difficulties.
     let counts: Record<Difficulty, number> | null = null;
     try {
       const all = await Promise.all(DIFFICULTIES.map((d) => loadBackup(categoryId, d)));
@@ -169,7 +171,7 @@ async function pickBackup(settings: GameSettings): Promise<LoadedQuestions> {
     } catch {
       counts = null;
     }
-    throw notEnough("Open Trivia DB can't be reached, and its saved copy doesn't have enough new questions", settings, counts, false, true);
+    throw notEnough(`${why}, and the Offline Bank doesn't have enough new questions`, settings, counts, false, true);
   }
 
   // 2. Your own questions, same category and difficulty only.
@@ -177,12 +179,12 @@ async function pickBackup(settings: GameSettings): Promise<LoadedQuestions> {
   if (mine.length >= amount) {
     return {
       questions: shuffle(mine).slice(0, amount),
-      notice: `Couldn't reach Open Trivia DB, so these ${choice} questions come from your own question bank.`,
+      notice: `${why} and the Offline Bank couldn't be loaded, so these ${choice} questions come from your own question bank.`,
     };
   }
   throw new LoadError(
     "unreachable",
-    `Couldn't reach Open Trivia DB or its saved copy, and your own bank doesn't have ${amount} new questions for ${choice}. Check your internet and try again.`,
+    `${why}, the Offline Bank couldn't be loaded, and your own bank doesn't have ${amount} new questions for ${choice}. Check your internet and try again.`,
   );
 }
 

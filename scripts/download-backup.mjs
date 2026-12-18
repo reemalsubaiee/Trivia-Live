@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * Downloads Open Trivia DB's multiple-choice questions for every category and
+ * Builds the Offline Bank: downloads Open Trivia DB's multiple-choice questions for every category and
  * difficulty into public/backup/, so the game can still stay within the
  * player's choice when the server can't be reached.
  *
