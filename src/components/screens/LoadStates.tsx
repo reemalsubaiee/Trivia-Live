@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { RATE_LIMIT_WAIT_MS } from "@/lib/opentdb";
+import { useT } from "@/lib/i18n";
 import { describeSettings, MY_CATEGORIES } from "@/lib/questionSource";
 import type { SoloGame } from "@/lib/useSoloGame";
 import { useTimeLeft } from "@/lib/useTimeLeft";
@@ -14,6 +15,7 @@ import { PrimaryButton } from "../ui/Button";
 
 /** Loading: the questions are on the way. Shows a countdown while the server asks us to wait. */
 export function LoadingFace({ game }: { game: SoloGame }) {
+  const { t } = useT();
   // Capped: on the first render the clock can lag behind for a moment.
   const waitMs = Math.min(useTimeLeft(game.retryAt), RATE_LIMIT_WAIT_MS);
   const waiting = game.retryAt !== null && waitMs > 0;
@@ -29,7 +31,7 @@ export function LoadingFace({ game }: { game: SoloGame }) {
         waiting
           ? "The server is busy…"
           : ai
-            ? "The AI is writing your questions…"
+            ? t("aiWriting")
             : live
               ? "Loading fresh questions…"
               : "Shuffling your questions…"
@@ -38,7 +40,9 @@ export function LoadingFace({ game }: { game: SoloGame }) {
         waiting
           ? `Open Trivia DB needs a moment. Trying again by itself in ${Math.ceil(waitMs / 1000)}s.`
           : s
-            ? `${s.amount} questions · ${describeSettings(s)}${ai ? " · this can take up to half a minute" : ""}`
+            ? ai
+              ? t("aiLoadingBody", { amount: s.amount, choice: `${s.topic} · ${t(s.difficulty)}` })
+              : `${s.amount} questions · ${describeSettings(s)}`
             : undefined
       }
     >
@@ -57,32 +61,38 @@ export function LoadingFace({ game }: { game: SoloGame }) {
 
 /** Error: something went wrong. Try again, or go back and change the settings. */
 export function ErrorFace({ game, message }: { game: SoloGame; message: string }) {
+  const { t } = useT();
   return (
-    <Face emoji="😵" title="Oops! We couldn't get the questions" body={message}>
-      <PrimaryButton onClick={game.playAgain}>Try again 🔁</PrimaryButton>
+    <Face emoji="😵" title={t("errorTitle")} body={message}>
+      <PrimaryButton onClick={game.playAgain}>{t("tryAgain")}</PrimaryButton>
       {(game.settings?.source === "live" || game.settings?.source === "ai") && (
         <SecondaryButton onClick={() => {
             const id = game.settings?.categoryId ?? null;
             // Your bank has only some categories; otherwise use any of them.
             const keep = id !== null && MY_CATEGORIES.some((c) => c.id === id);
             game.retryWith({ source: "mine", categoryId: keep ? id : null });
-          }}>📚 Play my questions instead</SecondaryButton>
+          }}>{t("playMine")}</SecondaryButton>
       )}
-      <BackLink onClick={game.leave}>Change settings</BackLink>
+      <BackLink onClick={game.leave}>{t("changeSettings")}</BackLink>
     </Face>
   );
 }
 
 /** Empty: the request worked but no questions came back. */
 export function EmptyFace({ game, message }: { game: SoloGame; message: string }) {
+  const { t } = useT();
   const s = game.settings;
   return (
     <Face
       emoji="🤷"
-      title="No questions came back"
-      body={`${message} ${s ? `(${describeSettings(s)})` : ""} Try another ${s?.source === "ai" ? "topic" : "category"} or difficulty.`}
+      title={t("emptyTitle")}
+      body={
+        s?.source === "ai"
+          ? `${message} ${t("tryAnotherTopic")}`
+          : `${message} ${s ? `(${describeSettings(s)})` : ""} Try another category or difficulty.`
+      }
     >
-      <PrimaryButton onClick={game.leave}>Change settings ⚙️</PrimaryButton>
+      <PrimaryButton onClick={game.leave}>{t("changeSettings")} ⚙️</PrimaryButton>
       <BackLink onClick={game.playAgain}>Try the same again</BackLink>
     </Face>
   );

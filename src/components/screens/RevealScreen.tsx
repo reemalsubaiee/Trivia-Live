@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { useT } from "@/lib/i18n";
 import { MAX_POINTS } from "@/lib/trivia";
 import { sfx } from "@/lib/sounds";
 import { AnswerOption, type AnswerState } from "../game/AnswerOption";
@@ -13,6 +14,7 @@ import { Confetti } from "../ui/Confetti";
 import { findMe, type ScreenProps } from "./types";
 
 export function RevealScreen({ room, snap }: ScreenProps) {
+  const { t } = useT();
   const me = findMe({ room, snap });
   const correct = snap.correctIndex!;
   const myChoice = me?.lastChoice ?? null;
@@ -38,7 +40,7 @@ export function RevealScreen({ room, snap }: ScreenProps) {
         onLeave={room.leave}
         center={
           <span className="font-display text-lg font-bold text-white/85">
-            Question {done} of {snap.total}
+            {t("questionOf", { n: done, total: snap.total })}
           </span>
         }
         right={<ScoreBadge score={me?.score ?? 0} />}
@@ -54,7 +56,7 @@ export function RevealScreen({ room, snap }: ScreenProps) {
               origin={room.origin}
             />
           </div>
-          <p className="text-center font-display text-lg font-bold text-white/90 lg:text-left" dir="auto">
+          <p className="text-center font-display text-lg font-bold text-white/90 lg:text-start" dir="auto">
             {snap.question!.text}
           </p>
           {snap.question!.explanation && (
@@ -73,13 +75,13 @@ export function RevealScreen({ room, snap }: ScreenProps) {
           </div>
         </div>
 
-        <Card title="⭐ Your score" className="motion-safe:animate-rise lg:self-center">
+        <Card title={t("yourScore")} className="motion-safe:animate-rise lg:self-center">
           <div className="flex flex-col items-center gap-3 py-2 text-center">
             <p className="font-display text-6xl font-extrabold text-indigo-600 tabular-nums">
               {(me?.score ?? 0).toLocaleString()}
             </p>
             <p className="font-bold text-indigo-900/70">
-              {room.correctCount} of {done} right so far · best possible {(done * MAX_POINTS).toLocaleString()}
+              {t("soFar", { c: room.correctCount, done, best: (done * MAX_POINTS).toLocaleString() })}
             </p>
             <div className="flex gap-1.5" aria-hidden>
               {Array.from({ length: snap.total }, (_, i) => (
@@ -97,7 +99,7 @@ export function RevealScreen({ room, snap }: ScreenProps) {
         <HostAction
           isHost
           onClick={room.next}
-          label={isLast ? "See final score 🏆" : "Next question ▶"}
+          label={isLast ? t("seeFinal") : t("nextQuestion")}
           waitingText=""
         />
       </div>

@@ -6,7 +6,8 @@
  * The OpenRouter key stays here on the server (OPENROUTER_API_KEY); the
  * player's browser only ever talks to this route.
  *
- * Body:    { topic: string, difficulty: "easy" | "medium" | "hard", amount: 5 | 10 | 15, avoid?: string[] }
+ * Body:    { topic: string, difficulty: "easy" | "medium" | "hard", amount: 5 | 10 | 15,
+ *           language?: "en" | "ar", avoid?: string[] }
  * Replies: { questions: QuestionData[] }  or  { error: string } with an HTTP error status
  */
 
@@ -68,9 +69,12 @@ Rules for every question:
 - Add an "explanation": one short sentence (at most 20 words) saying why the correct answer is right, with a helpful fact. Don't just repeat the question.
 - The question is at most 200 characters and makes sense on its own.
 - Every question must match the requested difficulty; don't mix easier or harder ones in.
+- For small or local topics, avoid "the most", "the first", records, totals and exact counts unless they are very well known; ask about safer facts instead.
+- Only use facts that stay true over time. Avoid "currently", "this season", "the latest", current coaches or squads, and anything else that changes.
+- Most players are in Kuwait. If a name is ambiguous (several clubs, places or people share it), use the Kuwaiti one, or else the Gulf one, and make each question say which one it means (e.g. "Kuwait's Al Qadsia SC").
 - Cover different parts of the topic; don't ask two questions about the same fact.
 - Don't repeat or closely reword any question in the "avoid" list.
-- Write in the same language the player used for the topic.
+- Write in the language given in the request (the "reason" too).
 
 Odd or very small topics: always try. If you don't know enough true facts about the exact topic (a single street, a family's favourite team, a small town, a hobby), widen it to the closest things you do know well, and stay accurate: the street's city, area or country; the team's league, rivals, stadium, history and famous players; the hobby's history, rules and famous people. Never make up facts about the small thing itself to fill the gap.
 
@@ -124,25 +128,88 @@ function validQuestions(reply: AiReply, avoid: Set<string>): AiQuestion[] {
   return out;
 }
 
+type Lang = "en" | "ar";
+
+/** The messages the player can see, in English and Arabic. */
+const MESSAGES = {
+  noKey: {
+    en: "AI questions aren't set up yet: the OpenRouter key is missing on the server.",
+    ar: "أسئلة الذكاء الاصطناعي غير مفعّلة بعد: مفتاح OpenRouter غير موجود على الخادم.",
+  },
+  tooMany: {
+    en: "That's a lot of AI games in a row. Wait a minute and try again.",
+    ar: "لعبت ألعاباً كثيرة متتالية. انتظر دقيقة ثم حاول مرة أخرى.",
+  },
+  unreadableRequest: { en: "The request wasn't readable.", ar: "تعذّرت قراءة الطلب." },
+  topicLength: {
+    en: "Type a topic between 2 and 80 characters.",
+    ar: "اكتب موضوعاً بين حرفين و80 حرفاً.",
+  },
+  difficulty: { en: "Pick easy, medium or hard.", ar: "اختر سهل أو متوسط أو صعب." },
+  amount: { en: "Pick 5, 10 or 15 questions.", ar: "اختر 5 أو 10 أو 15 سؤالاً." },
+  timeout: {
+    en: "The AI took too long to answer. Try again, or ask for fewer questions.",
+    ar: "تأخر الذكاء الاصطناعي في الرد. حاول مرة أخرى أو اطلب أسئلة أقل.",
+  },
+  unreachable: { en: "Couldn't reach the AI service.", ar: "تعذّر الوصول إلى خدمة الذكاء الاصطناعي." },
+  badKey: {
+    en: "The AI service rejected the OpenRouter key.",
+    ar: "رفضت خدمة الذكاء الاصطناعي مفتاح OpenRouter.",
+  },
+  noCredits: { en: "The OpenRouter account is out of credits.", ar: "نفد رصيد حساب OpenRouter." },
+  busy: {
+    en: "The AI is busy right now. Wait a few seconds and try again.",
+    ar: "الذكاء الاصطناعي مشغول الآن. انتظر قليلاً ثم حاول مرة أخرى.",
+  },
+  serviceError: {
+    en: "The AI service had a problem (error {status}).",
+    ar: "حدثت مشكلة في خدمة الذكاء الاصطناعي (خطأ {status}).",
+  },
+  unreadableAnswer: {
+    en: "The AI's answer couldn't be read. Try again.",
+    ar: "تعذّرت قراءة رد الذكاء الاصطناعي. حاول مرة أخرى.",
+  },
+  refused: { en: "The AI can't make questions about that: {reason}", ar: "لا يمكن عمل أسئلة عن هذا: {reason}" },
+  refusedNoReason: {
+    en: "The AI can't make questions about that topic. Try another one.",
+    ar: "لا يمكن عمل أسئلة عن هذا الموضوع. جرّب موضوعاً آخر.",
+  },
+  tooFewGood: {
+    en: "The AI only wrote {count} good questions about that. Try again, or ask for fewer.",
+    ar: "كتب الذكاء الاصطناعي {count} أسئلة جيدة فقط. حاول مرة أخرى أو اطلب أسئلة أقل.",
+  },
+} satisfies Record<string, Record<Lang, string>>;
+
+function message(lang: Lang, key: keyof typeof MESSAGES, vars: Record<string, string | number> = {}) {
+  return MESSAGES[key][lang].replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ""));
+}
+
+const LANGUAGE_RULE: Record<Lang, string> = {
+  en: "Language: write the questions, answers and explanations in English.",
+  ar: "Language: write the questions, answers and explanations in clear Modern Standard Arabic (العربية الفصحى), easy to read. Keep well-known names in their usual Arabic spelling.",
+};
+
 export async function POST(request: Request) {
-  const key = process.env.OPENROUTER_API_KEY;
-  if (!key) return fail(503, "AI questions aren't set up yet: the OpenRouter key is missing on the server.");
-
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-  if (tooMany(ip)) return fail(429, "That's a lot of AI games in a row. Wait a minute and try again.");
-
-  let body: { topic?: unknown; difficulty?: unknown; amount?: unknown; avoid?: unknown };
+  let body: { topic?: unknown; difficulty?: unknown; amount?: unknown; avoid?: unknown; language?: unknown };
   try {
     body = await request.json();
   } catch {
-    return fail(400, "The request wasn't readable.");
+    return fail(400, message("en", "unreadableRequest"));
   }
+  const lang: Lang = body.language === "ar" ? "ar" : "en";
+
+  const key = process.env.OPENROUTER_API_KEY;
+  if (!key) return fail(503, message(lang, "noKey"));
+
+  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+  if (tooMany(ip)) return fail(429, message(lang, "tooMany"));
+
   const topic = clean(body.topic);
   const difficulty = body.difficulty as Difficulty;
   const amount = Number(body.amount);
-  if (topic.length < 2 || topic.length > 80) return fail(400, "Type a topic between 2 and 80 characters.");
-  if (!DIFFICULTIES.includes(difficulty)) return fail(400, "Pick easy, medium or hard.");
-  if (!AMOUNTS.includes(amount)) return fail(400, "Pick 5, 10 or 15 questions.");
+  if (topic.length < 2 || topic.length > 80) return fail(400, message(lang, "topicLength"));
+  if (!DIFFICULTIES.includes(difficulty)) return fail(400, message(lang, "difficulty"));
+  if (!AMOUNTS.includes(amount)) return fail(400, message(lang, "amount"));
   const avoidList = (Array.isArray(body.avoid) ? body.avoid : [])
     .map(clean)
     .filter(Boolean)
@@ -153,6 +220,7 @@ export async function POST(request: Request) {
     `Topic: ${topic}`,
     `Difficulty: ${LEVELS[difficulty]}`,
     `Number of questions: ${amount + EXTRA}`,
+    LANGUAGE_RULE[lang],
     avoidList.length ? `Avoid these questions the player has already had:\n- ${avoidList.join("\n- ")}` : "",
   ]
     .filter(Boolean)
@@ -179,20 +247,20 @@ export async function POST(request: Request) {
           type: "json_schema",
           json_schema: { name: "trivia_questions", strict: true, schema: RESPONSE_SCHEMA },
         },
-        temperature: 0.8,
+        temperature: 0.5,
         max_tokens: 6000,
       }),
     });
   } catch (e) {
     const timedOut = e instanceof DOMException && e.name === "TimeoutError";
-    return fail(504, timedOut ? "The AI took too long to answer. Try again, or ask for fewer questions." : "Couldn't reach the AI service.");
+    return fail(504, message(lang, timedOut ? "timeout" : "unreachable"));
   }
 
   if (!res.ok) {
-    if (res.status === 401 || res.status === 403) return fail(502, "The AI service rejected the OpenRouter key.");
-    if (res.status === 402) return fail(502, "The OpenRouter account is out of credits.");
-    if (res.status === 429) return fail(429, "The AI is busy right now. Wait a few seconds and try again.");
-    return fail(502, `The AI service had a problem (error ${res.status}).`);
+    if (res.status === 401 || res.status === 403) return fail(502, message(lang, "badKey"));
+    if (res.status === 402) return fail(502, message(lang, "noCredits"));
+    if (res.status === 429) return fail(429, message(lang, "busy"));
+    return fail(502, message(lang, "serviceError", { status: res.status }));
   }
 
   let reply: AiReply;
@@ -200,17 +268,17 @@ export async function POST(request: Request) {
     const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
     reply = JSON.parse(data.choices?.[0]?.message?.content ?? "") as AiReply;
   } catch {
-    return fail(502, "The AI's answer couldn't be read. Try again.");
+    return fail(502, message(lang, "unreadableAnswer"));
   }
 
   if (!reply.ok) {
-    return fail(422, reply.reason ? `The AI can't make questions about that: ${reply.reason}` : "The AI can't make questions about that topic. Try another one.");
+    return fail(422, reply.reason ? message(lang, "refused", { reason: reply.reason }) : message(lang, "refusedNoReason"));
   }
 
   const avoidKeys = new Set(avoidList.map((q) => q.toLowerCase()));
   const good = validQuestions(reply, avoidKeys);
   if (good.length < amount) {
-    return fail(502, `The AI only wrote ${good.length} good questions about that. Try again, or ask for fewer.`);
+    return fail(502, message(lang, "tooFewGood", { count: good.length }));
   }
 
   const questions: QuestionData[] = good.slice(0, amount).map((q) => ({ ...q, category: topic, difficulty }));

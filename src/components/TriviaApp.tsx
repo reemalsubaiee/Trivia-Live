@@ -1,7 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useSoloGame } from "@/lib/useSoloGame";
+import { LangContext, type Lang } from "@/lib/i18n";
+import { useSoloGame, type SoloGame } from "@/lib/useSoloGame";
 import { FinalScreen } from "./screens/FinalScreen";
 import { HomeScreen } from "./screens/HomeScreen";
 import { EmptyFace, ErrorFace, LoadingFace, NotEnoughFace } from "./screens/LoadStates";
@@ -23,6 +24,18 @@ export function TriviaApp() {
 
 function CurrentScreen(): ReactNode {
   const game = useSoloGame();
+  // Arabic AI games are shown in Arabic, right to left; everything else in English.
+  const lang: Lang = game.me && game.settings?.source === "ai" && game.settings.language === "ar" ? "ar" : "en";
+  return (
+    <LangContext.Provider value={lang}>
+      <div dir={lang === "ar" ? "rtl" : "ltr"} lang={lang} className="contents">
+        <Screen game={game} />
+      </div>
+    </LangContext.Provider>
+  );
+}
+
+function Screen({ game }: { game: SoloGame }): ReactNode {
   const snap = game.snapshot;
 
   if (!game.me) return <HomeScreen game={game} />;

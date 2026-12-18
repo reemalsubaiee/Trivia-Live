@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { useT } from "@/lib/i18n";
 import { useTimeLeft } from "@/lib/useTimeLeft";
 import { sfx } from "@/lib/sounds";
 import { AnswerOption, type AnswerState } from "../game/AnswerOption";
@@ -13,6 +14,7 @@ import { TimerRing } from "../ui/TimerRing";
 import { findMe, type ScreenProps } from "./types";
 
 export function QuestionScreen({ room, snap }: ScreenProps) {
+  const { t } = useT();
   const me = findMe({ room, snap });
   const timeLeftMs = useTimeLeft(room.deadline);
   const seconds = Math.ceil(timeLeftMs / 1000);
@@ -73,7 +75,7 @@ export function QuestionScreen({ room, snap }: ScreenProps) {
             <span aria-hidden className="text-3xl">
               {mine !== null ? "🔒" : "⏰"}
             </span>
-            {mine !== null ? "Answer locked in!" : "Time's up!"}
+            {mine !== null ? t("lockedIn") : t("timesUp")}
           </p>
         ) : (
           <div className="flex flex-wrap items-center justify-center gap-3">

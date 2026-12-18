@@ -1,3 +1,4 @@
+import { useT } from "@/lib/i18n";
 import type { QuestionOrigin } from "@/lib/questionSource";
 import type { Difficulty } from "@/lib/trivia";
 
@@ -24,13 +25,16 @@ export function QuestionTags({
   difficulty: Difficulty;
   origin?: QuestionOrigin | null;
 }) {
+  const { t } = useT();
   const d = DIFFICULTY_STYLE[difficulty] ?? DIFFICULTY_STYLE.medium;
   const o = origin ? ORIGIN_STYLE[origin] : null;
   return (
     <div className="flex flex-wrap items-center justify-center gap-2 text-xs font-extrabold tracking-wide uppercase">
-      {o && <span className={`rounded-full px-3 py-1 ${o.className}`}>{o.label}</span>}
+      {o && (
+        <span className={`rounded-full px-3 py-1 ${o.className}`}>{origin === "ai" ? t("aiLabel") : o.label}</span>
+      )}
       <span className="rounded-full bg-white/20 px-3 py-1 text-white ring-1 ring-white/30">🗂️ {category}</span>
-      <span className={`rounded-full px-3 py-1 ${d.className}`}>{d.label}</span>
+      <span className={`rounded-full px-3 py-1 ${d.className}`}>{t(difficulty)}</span>
     </div>
   );
 }
@@ -51,11 +55,12 @@ export function QuestionHeading({
   difficulty: Difficulty;
   origin?: QuestionOrigin | null;
 }) {
+  const { t } = useT();
   return (
     <div className="flex flex-col items-center gap-2 text-center text-white motion-safe:animate-rise">
       <div className="flex items-center justify-center gap-3">
         <span className="font-bold text-white/80">
-          Question {number} of {total}
+          {t("questionOf", { n: number, total })}
         </span>
         <span className="flex gap-1" aria-hidden>
           {Array.from({ length: total }, (_, i) => (

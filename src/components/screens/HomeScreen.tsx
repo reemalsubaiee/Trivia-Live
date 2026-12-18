@@ -25,15 +25,20 @@ const RULES = [
 
 /** One-tap topics for AI questions. The player can still type anything. */
 const QUICK_TOPICS = [
-  { emoji: "⚽", topic: "Sports" },
-  { emoji: "🏛️", topic: "History" },
-  { emoji: "🎬", topic: "Movies" },
-  { emoji: "🇰🇼", topic: "Kuwait" },
-  { emoji: "🔬", topic: "Science" },
-  { emoji: "🎵", topic: "Music" },
-  { emoji: "🌍", topic: "Geography" },
-  { emoji: "🐾", topic: "Animals" },
+  { emoji: "⚽", en: "Sports", ar: "رياضة" },
+  { emoji: "🏛️", en: "History", ar: "تاريخ" },
+  { emoji: "🎬", en: "Movies", ar: "أفلام" },
+  { emoji: "🇰🇼", en: "Kuwait", ar: "الكويت" },
+  { emoji: "🔬", en: "Science", ar: "علوم" },
+  { emoji: "🎵", en: "Music", ar: "موسيقى" },
+  { emoji: "🌍", en: "Geography", ar: "جغرافيا" },
+  { emoji: "🐾", en: "Animals", ar: "حيوانات" },
 ];
+
+const LANGUAGES = [
+  { id: "en", label: "🇬🇧 English" },
+  { id: "ar", label: "🇰🇼 العربية" },
+] as const;
 
 const DIFFICULTY_LABELS = { easy: "😊 Easy", medium: "🤔 Medium", hard: "🔥 Hard" } as const;
 
@@ -160,7 +165,8 @@ export function HomeScreen({ game }: { game: SoloGame }) {
               />
             </label>
             <div role="group" aria-label="Quick topics" className="flex flex-wrap gap-1.5">
-              {QUICK_TOPICS.map((t) => {
+              {QUICK_TOPICS.map((qt) => {
+                const t = { emoji: qt.emoji, topic: qt[settings.language] };
                 const active = settings.topic.trim().toLowerCase() === t.topic.toLowerCase();
                 return (
                   <button
@@ -182,6 +188,23 @@ export function HomeScreen({ game }: { game: SoloGame }) {
                 );
               })}
             </div>
+            <OptionGroup label="Language">
+              {LANGUAGES.map((l) => (
+                <Choice
+                  key={l.id}
+                  active={settings.language === l.id}
+                  onSelect={() => {
+                    sfx.pop();
+                    // Swap a one-tap topic into the new language too.
+                    setSettings((s) => {
+                      const quick = QUICK_TOPICS.find((q) => q[s.language] === s.topic.trim());
+                      return { ...s, language: l.id, topic: quick ? quick[l.id] : s.topic };
+                    });
+                  }}
+                  title={l.label}
+                />
+              ))}
+            </OptionGroup>
           </div>
         ) : (
           <label className="flex flex-col gap-1">

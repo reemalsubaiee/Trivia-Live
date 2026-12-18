@@ -1,8 +1,10 @@
-/** Kuwaiti reactions for how you did, with an English line under each. */
-const REACTIONS = {
-  correct: { ar: "عفية عليك!", en: "Bravo, correct!", emoji: "🎉", bg: "from-emerald-400 to-teal-500" },
-  wrong: { ar: "أفا!", en: "Oh no, wrong answer", emoji: "😬", bg: "from-rose-500 to-pink-500" },
-  slow: { ar: "وينك؟!", en: "Where were you? Too slow", emoji: "⏰", bg: "from-orange-400 to-rose-500" },
+import { useT, type TextKey } from "@/lib/i18n";
+
+/** Kuwaiti reactions for how you did, with a line in the game's language under each. */
+const REACTIONS: Record<"correct" | "wrong" | "slow", { ar: string; line: TextKey; emoji: string; bg: string }> = {
+  correct: { ar: "عفية عليك!", line: "correctLine", emoji: "🎉", bg: "from-emerald-400 to-teal-500" },
+  wrong: { ar: "أفا!", line: "wrongLine", emoji: "😬", bg: "from-rose-500 to-pink-500" },
+  slow: { ar: "وينك؟!", line: "slowLine", emoji: "⏰", bg: "from-orange-400 to-rose-500" },
 };
 
 /** The banner on the results screen saying how you did on the question. */
@@ -15,6 +17,7 @@ export function ResultBanner({
   correct: boolean;
   points: number;
 }) {
+  const { lang, t } = useT();
   const r = correct ? REACTIONS.correct : answered ? REACTIONS.wrong : REACTIONS.slow;
   return (
     <div
@@ -25,10 +28,10 @@ export function ResultBanner({
         {r.emoji}
       </span>
       <div className="flex-1">
-        <p className="text-left font-display text-3xl leading-none font-extrabold lg:text-4xl" lang="ar" dir="rtl">
+        <p className={`${lang === "ar" ? "text-right" : "text-left"} font-display text-3xl leading-none font-extrabold lg:text-4xl`} lang="ar" dir="rtl">
           {r.ar}
         </p>
-        <p className="mt-1 font-bold text-white/90">{r.en}</p>
+        <p className="mt-1 font-bold text-white/90">{t(r.line)}</p>
       </div>
       <span className="rounded-2xl bg-white/25 px-3 py-2 font-display text-2xl font-extrabold tabular-nums">
         +{correct ? points : 0}

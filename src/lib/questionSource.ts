@@ -1,4 +1,5 @@
 import { MY_QUESTIONS } from "@/data/myQuestions";
+import type { Lang } from "./i18n";
 import { LoadError, type Alternatives } from "./errors";
 import { loadBackup } from "./backup";
 import { hasSeen, markSeen, recentSeen } from "./seen";
@@ -25,6 +26,8 @@ export type GameSettings = {
   source: Source;
   categoryId: number | null;
   topic: string;
+  /** The language AI questions are written in (and the game screens shown in). */
+  language: Lang;
   difficulty: Difficulty;
   amount: number;
 };
@@ -33,6 +36,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   source: "live",
   categoryId: 14,
   topic: "",
+  language: "en",
   difficulty: "easy",
   amount: 5,
 };
@@ -261,13 +265,13 @@ async function fetchLive(settings: GameSettings, onWait?: (waitMs: number) => vo
  * the player's topic. The OpenRouter key never leaves the server.
  */
 async function fetchAi(settings: GameSettings): Promise<QuestionData[]> {
-  const { topic, difficulty, amount } = settings;
+  const { topic, difficulty, amount, language } = settings;
   let res: Response;
   try {
     res = await fetch("/api/ai-questions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ topic, difficulty, amount, avoid: recentSeen(40) }),
+      body: JSON.stringify({ topic, difficulty, amount, language, avoid: recentSeen(40) }),
       signal: AbortSignal.timeout(65_000),
     });
   } catch {
