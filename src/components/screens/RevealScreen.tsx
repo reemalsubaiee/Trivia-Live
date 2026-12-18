@@ -57,6 +57,15 @@ export function RevealScreen({ room, snap }: ScreenProps) {
           <p className="text-center font-display text-lg font-bold text-white/90 lg:text-left" dir="auto">
             {snap.question!.text}
           </p>
+          {snap.question!.explanation && (
+            <p
+              dir="auto"
+              className="flex items-start gap-2 rounded-2xl bg-white/90 px-4 py-2 text-sm font-bold text-indigo-950 shadow-lg motion-safe:animate-pop-in lg:text-base"
+            >
+              <span aria-hidden>💡</span>
+              <span>{snap.question!.explanation}</span>
+            </p>
+          )}
           <div className="grid gap-2 sm:grid-cols-2">
             {snap.question!.options.map((option, i) => (
               <AnswerOption key={option} index={i} label={option} state={stateFor(i)} compact />

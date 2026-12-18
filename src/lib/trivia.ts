@@ -8,6 +8,8 @@ export type QuestionData = {
   incorrectAnswers: string[];
   category: string;
   difficulty: Difficulty;
+  /** One short line on why the right answer is right (AI questions only). */
+  explanation?: string;
 };
 
 /** How long players get for each question. */
@@ -21,6 +23,7 @@ export type Question = {
   correctIndex: number;
   category: string;
   difficulty: Difficulty;
+  explanation?: string;
 };
 
 export function shuffle<T>(items: T[]): T[] {
@@ -46,7 +49,14 @@ export function buildQuestions(data: QuestionData[]): Question[] {
     const options = shuffle(q.incorrectAnswers);
     options.splice(correctIndex, 0, q.correctAnswer);
     previous = correctIndex;
-    return { text: q.question, options, correctIndex, category: q.category, difficulty: q.difficulty };
+    return {
+      text: q.question,
+      options,
+      correctIndex,
+      category: q.category,
+      difficulty: q.difficulty,
+      explanation: q.explanation,
+    };
   });
 }
 
@@ -89,7 +99,14 @@ export type GameSnapshot = {
   total: number;
   players: PlayerView[];
   /** The current question, without the correct answer while it's being answered. */
-  question: { text: string; options: string[]; category: string; difficulty: Difficulty } | null;
+  question: {
+    text: string;
+    options: string[];
+    category: string;
+    difficulty: Difficulty;
+    /** Only sent once the answer is revealed. */
+    explanation?: string;
+  } | null;
   correctIndex: number | null;
   /** Time left on the clock when the host sent this snapshot. */
   timeLeftMs: number;

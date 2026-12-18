@@ -65,6 +65,7 @@ Rules for every question:
 - It must be factual and checkable, with exactly one correct answer. Never invent facts. If you are not sure of a fact, don't use it.
 - Give the correct answer and exactly three wrong answers. The wrong answers must be clearly wrong but believable, and similar in style and length to the correct one.
 - Answers are short (at most 8 words). No "all of the above", "none of the above" or jokes.
+- Add an "explanation": one short sentence (at most 20 words) saying why the correct answer is right, with a helpful fact. Don't just repeat the question.
 - The question is at most 200 characters and makes sense on its own.
 - Every question must match the requested difficulty; don't mix easier or harder ones in.
 - Cover different parts of the topic; don't ask two questions about the same fact.
@@ -88,8 +89,9 @@ const RESPONSE_SCHEMA = {
           question: { type: "string" },
           correctAnswer: { type: "string" },
           incorrectAnswers: { type: "array", items: { type: "string" } },
+          explanation: { type: "string" },
         },
-        required: ["question", "correctAnswer", "incorrectAnswers"],
+        required: ["question", "correctAnswer", "incorrectAnswers", "explanation"],
         additionalProperties: false,
       },
     },
@@ -98,7 +100,7 @@ const RESPONSE_SCHEMA = {
   additionalProperties: false,
 };
 
-type AiQuestion = { question: string; correctAnswer: string; incorrectAnswers: string[] };
+type AiQuestion = { question: string; correctAnswer: string; incorrectAnswers: string[]; explanation: string };
 type AiReply = { ok: boolean; reason: string; questions: AiQuestion[] };
 
 const clean = (s: unknown) => (typeof s === "string" ? s.replace(/\s+/g, " ").trim() : "");
@@ -117,7 +119,7 @@ function validQuestions(reply: AiReply, avoid: Set<string>): AiQuestion[] {
     if (new Set(answers).size !== 4) continue; // duplicate answers, or the right one among the wrong ones
     if (seen.has(key) || avoid.has(key)) continue;
     seen.add(key);
-    out.push({ question, correctAnswer, incorrectAnswers: wrong });
+    out.push({ question, correctAnswer, incorrectAnswers: wrong, explanation: clean(q.explanation).slice(0, 240) });
   }
   return out;
 }
