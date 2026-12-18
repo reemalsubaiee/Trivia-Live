@@ -178,16 +178,42 @@ export async function fetchQuestions(
         await waitAndRetry();
         continue;
       case TOKEN_EMPTY: // not enough questions left that this session hasn't seen
-        throw new LoadError("empty", "Open Trivia DB doesn't have enough new questions for that choice.");
+        throw new LoadError("not-enough", "There aren't enough new questions left");
       case TOKEN_NOT_FOUND: // token expired (after 6 hours unused)
         token = null;
         await waitAndRetry();
         token = await requestToken();
         continue;
       case NO_RESULTS:
-        throw new LoadError("empty", "Open Trivia DB doesn't have enough questions for that choice.");
+        throw new LoadError("not-enough", "There aren't enough questions");
       default:
         throw new LoadError("server", "Open Trivia DB couldn't answer that request.");
     }
+  }
+}
+
+/**
+ * How many questions a category has at each difficulty, or null if the server
+ * can't tell us. These totals include true/false questions, which the game
+ * doesn't use, so treat them as "about".
+ */
+export async function fetchCounts(categoryId: number): Promise<Record<Difficulty, number> | null> {
+  try {
+    const data = await getJson<{
+      category_question_count?: {
+        total_easy_question_count: number;
+        total_medium_question_count: number;
+        total_hard_question_count: number;
+      };
+    }>(`${API}/api_count.php?category=${categoryId}`);
+    const c = data.category_question_count;
+    if (!c) return null;
+    return {
+      easy: c.total_easy_question_count,
+      medium: c.total_medium_question_count,
+      hard: c.total_hard_question_count,
+    };
+  } catch {
+    return null;
   }
 }

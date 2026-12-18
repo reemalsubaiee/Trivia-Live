@@ -107,3 +107,52 @@ function BackLink({ onClick, children }: { onClick: () => void; children: ReactN
     </button>
   );
 }
+
+const DIFFICULTY_LABELS = { easy: "😊 Easy", medium: "🤔 Medium", hard: "🔥 Hard" } as const;
+
+/** Not enough questions: say so and offer another difficulty (or a shorter game). */
+export function NotEnoughFace({ game, message }: { game: SoloGame; message: string }) {
+  const alt = game.problem?.alternatives;
+  const offers = alt?.difficulties ?? [];
+  const smaller = alt?.amounts ?? [];
+  return (
+    <Face emoji="🧐" title="Not enough questions" body={message}>
+      {offers.length > 0 && <p className="font-bold text-yellow-200">Try another difficulty instead:</p>}
+      {offers.map(({ difficulty, available }, i) => {
+        const label = `${DIFFICULTY_LABELS[difficulty]}${available === null ? "" : ` · ${alt?.exact ? "" : "about "}${available} questions`}`;
+        return i === 0 ? (
+          <PrimaryButton key={difficulty} onClick={() => game.retryWith({ difficulty })}>
+            {label}
+          </PrimaryButton>
+        ) : (
+          <SecondaryButton key={difficulty} onClick={() => game.retryWith({ difficulty })}>
+            {label}
+          </SecondaryButton>
+        );
+      })}
+      {alt?.anyCategory && (
+        <SecondaryButton onClick={() => game.retryWith({ categoryId: null })}>🎲 Any category instead</SecondaryButton>
+      )}
+      {smaller.map((n) => (
+        <SecondaryButton key={n} onClick={() => game.retryWith({ amount: n })}>
+          Or play just {n} questions
+        </SecondaryButton>
+      ))}
+      {offers.length === 0 && smaller.length === 0 && !alt?.anyCategory && (
+        <p className="font-bold text-yellow-200">Try another category instead.</p>
+      )}
+      <BackLink onClick={game.leave}>Change settings</BackLink>
+    </Face>
+  );
+}
+
+function SecondaryButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      onClick={onClick}
+      className="w-full rounded-2xl bg-white/15 px-5 py-3 font-display text-lg font-extrabold text-white ring-2 ring-white/40 transition hover:bg-white/25"
+    >
+      {children}
+    </button>
+  );
+}

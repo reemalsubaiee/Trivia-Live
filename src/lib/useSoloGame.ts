@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { LoadError, type LoadErrorKind } from "./errors";
+import { LoadError, type Alternatives, type LoadErrorKind } from "./errors";
 import { loadQuestions, type GameSettings } from "./questionSource";
 import {
   buildQuestions,
@@ -44,7 +44,11 @@ export function useSoloGame() {
   const [game, setGame] = useState<Game | null>(null);
   const [loading, setLoading] = useState(false);
   /** Why the last load failed, if it did. */
-  const [problem, setProblem] = useState<{ kind: LoadErrorKind; message: string } | null>(null);
+  const [problem, setProblem] = useState<{
+    kind: LoadErrorKind;
+    message: string;
+    alternatives?: Alternatives;
+  } | null>(null);
   /** While the server is busy: when the game will try again. */
   const [retryAt, setRetryAt] = useState<number | null>(null);
   /** The settings and name of the last game, so the start screen can show them again. */
@@ -93,7 +97,7 @@ export function useSoloGame() {
       if (run !== runRef.current) return;
       setProblem(
         e instanceof LoadError
-          ? { kind: e.kind, message: e.message }
+          ? { kind: e.kind, message: e.message, alternatives: e.alternatives }
           : { kind: "server", message: "Something went wrong while getting the questions." },
       );
     } finally {
@@ -145,6 +149,14 @@ export function useSoloGame() {
   const playAgain = useCallback(() => {
     if (settings) void load(settings);
   }, [load, settings]);
+
+  /** Try again with something changed, e.g. another difficulty. */
+  const retryWith = useCallback(
+    (change: Partial<GameSettings>) => {
+      if (settings) void load({ ...settings, ...change });
+    },
+    [load, settings],
+  );
 
   const leave = useCallback(() => {
     runRef.current++;
@@ -226,6 +238,7 @@ export function useSoloGame() {
     deadline,
     start,
     playAgain,
+    retryWith,
     leave,
     answer,
     takeFiftyFifty,

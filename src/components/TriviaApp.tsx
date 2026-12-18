@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { useSoloGame } from "@/lib/useSoloGame";
 import { FinalScreen } from "./screens/FinalScreen";
 import { HomeScreen } from "./screens/HomeScreen";
-import { EmptyFace, ErrorFace, LoadingFace } from "./screens/LoadStates";
+import { EmptyFace, ErrorFace, LoadingFace, NotEnoughFace } from "./screens/LoadStates";
 import { QuestionScreen } from "./screens/QuestionScreen";
 import { RevealScreen } from "./screens/RevealScreen";
 import { FloatingBackground } from "./ui/FloatingBackground";
@@ -28,6 +28,7 @@ function CurrentScreen(): ReactNode {
   if (!game.me) return <HomeScreen game={game} />;
 
   if (game.problem?.kind === "empty") return <EmptyFace game={game} message={game.problem.message} />;
+  if (game.problem?.kind === "not-enough") return <NotEnoughFace game={game} message={game.problem.message} />;
   if (game.problem) return <ErrorFace game={game} message={game.problem.message} />;
   if (!snap) return <LoadingFace game={game} />;
 
