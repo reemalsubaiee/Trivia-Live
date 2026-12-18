@@ -11,7 +11,7 @@ export function NoticeBanner({ notice, first }: { notice: string; first: boolean
       <span aria-hidden className="text-lg leading-none">
         📴
       </span>
-      <span>{first ? notice : "Open Trivia DB is offline, so these are your own questions."}</span>
+      <span>{first ? notice : "Open Trivia DB is offline, so these questions come from the backup."}</span>
     </p>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { preloadBackup } from "@/lib/backup";
 import { fetchCategories, OPENTDB_CATEGORIES, type Category } from "@/lib/opentdb";
 import {
   DEFAULT_SETTINGS,
@@ -40,6 +41,11 @@ export function HomeScreen({ game }: { game: SoloGame }) {
       cancelled = true;
     };
   }, []);
+
+  // Preload the saved copy for this choice, so it's ready if Open Trivia DB (or the internet) drops.
+  useEffect(() => {
+    if (settings.source === "live") preloadBackup(settings.categoryId, settings.difficulty);
+  }, [settings.source, settings.categoryId, settings.difficulty]);
 
   const categories = settings.source === "mine" ? MY_CATEGORIES : liveCategories;
 

@@ -1,5 +1,6 @@
 import { MY_QUESTIONS } from "@/data/myQuestions";
 import { LoadError, type Alternatives } from "./errors";
+import { loadBackup } from "./backup";
 import { hasSeen, markSeen } from "./seen";
 import { fetchCounts, fetchQuestions, OPENTDB_CATEGORIES, type Category } from "./opentdb";
 import { DIFFICULTIES, shuffle, type Difficulty, type QuestionData } from "./trivia";
@@ -68,14 +69,15 @@ function alternativesFrom(
   counts: Record<Difficulty, number> | null,
   settings: GameSettings,
   anyCategory: boolean,
+  exact: boolean,
 ): Alternatives {
-  const { difficulty, amount, source } = settings;
+  const { difficulty, amount } = settings;
   const difficulties = DIFFICULTIES.filter((d) => d !== difficulty)
     .map((d) => ({ difficulty: d, available: counts ? counts[d] : null }))
     .filter((a) => a.available === null || a.available >= amount);
   const here = counts?.[difficulty];
   const amounts = here == null ? [] : QUESTION_COUNTS.filter((n) => n < amount && n <= here);
-  return { difficulties, amounts, anyCategory, exact: source === "mine" };
+  return { difficulties, amounts, anyCategory, exact };
 }
 
 function notEnough(
@@ -83,15 +85,17 @@ function notEnough(
   settings: GameSettings,
   counts: Record<Difficulty, number> | null,
   anyCategory: boolean,
+  /** Whether the counts are exact (your bank, the saved copy) or the server's rough totals. */
+  exact = settings.source === "mine",
 ) {
-  const { categoryId, difficulty, amount, source } = settings;
+  const { categoryId, difficulty, amount } = settings;
   const here = counts?.[difficulty];
-  const about = source === "mine" ? "" : "about ";
+  const about = exact ? "" : "about ";
   const hint = here == null ? "" : here === 0 ? " (there are none)" : ` (there are ${about}${here})`;
   return new LoadError(
     "not-enough",
     `${lead} for ${amount} questions of ${describeChoice(categoryId, difficulty)}${hint}.`,
-    alternativesFrom(counts, settings, anyCategory),
+    alternativesFrom(counts, settings, anyCategory, exact),
   );
 }
 
@@ -102,7 +106,8 @@ export type LoadedQuestions = { questions: QuestionData[]; notice: string | null
  * Gets the questions for one game from the chosen source, never ones the
  * player has already had this session. `onWait` is told when the server is
  * busy and the game is waiting to try again. If Open Trivia DB can't be
- * reached, it plays your own questions instead and says so in `notice`.
+ * reached, it uses the saved copy (or your own questions) for the same
+ * category and difficulty, and says so in `notice`.
  * Throws a LoadError when there are no questions, or not enough, to play.
  */
 export async function loadQuestions(
@@ -117,47 +122,68 @@ export async function loadQuestions(
       result = { questions: await fetchLive(settings, onWait), notice: null };
     } catch (e) {
       if (!(e instanceof LoadError && e.kind === "unreachable")) throw e;
-      result = pickBackup(settings);
+      result = await pickBackup(settings);
     }
   }
   markSeen(result.questions.map((q) => q.question));
   return result;
 }
 
+/** How many unplayed questions a list has at each difficulty. */
+function unseenCounts(list: QuestionData[]): Record<Difficulty, number> {
+  const counts = { easy: 0, medium: 0, hard: 0 };
+  for (const q of list) if (!hasSeen(q.question)) counts[q.difficulty]++;
+  return counts;
+}
+
 /**
- * Open Trivia DB can't be reached: use your own unplayed questions, as close to
- * the choice as possible. Same category and difficulty first, then the same
- * category, then the same difficulty, then anything.
+ * Open Trivia DB can't be reached. Stay in the chosen category and difficulty:
+ * 1. the saved copy of Open Trivia DB (public/backup), else
+ * 2. your own questions, if the saved copy can't be loaded either (e.g. offline).
+ * If there aren't enough, say so and offer the difficulties that do have enough.
  */
-function pickBackup(settings: GameSettings): LoadedQuestions {
+async function pickBackup(settings: GameSettings): Promise<LoadedQuestions> {
   const { categoryId, difficulty, amount } = settings;
-  const tiers = [
-    myMatches(categoryId, difficulty),
-    myMatches(categoryId, null),
-    myMatches(null, difficulty),
-    myMatches(null, null),
-  ];
-  const picked: QuestionData[] = [];
-  for (const tier of tiers) {
-    for (const q of shuffle(tier)) {
-      if (picked.length >= amount) break;
-      if (!picked.includes(q)) picked.push(q);
-    }
+  const choice = describeChoice(categoryId, difficulty);
+
+  // 1. The saved copy of Open Trivia DB.
+  let saved: QuestionData[] | null = null;
+  try {
+    saved = await loadBackup(categoryId, difficulty);
+  } catch {
+    saved = null;
   }
-  if (picked.length === 0) {
-    throw new LoadError(
-      "unreachable",
-      "Couldn't reach Open Trivia DB, and you've already played all of your own questions this session.",
-    );
+  if (saved) {
+    const fresh = saved.filter((q) => !hasSeen(q.question));
+    if (fresh.length >= amount) {
+      return {
+        questions: shuffle(fresh).slice(0, amount),
+        notice: `Couldn't reach Open Trivia DB, so these ${choice} questions come from a saved copy of it.`,
+      };
+    }
+    // Not enough: count what the saved copy has at the other difficulties.
+    let counts: Record<Difficulty, number> | null = null;
+    try {
+      const all = await Promise.all(DIFFICULTIES.map((d) => loadBackup(categoryId, d)));
+      counts = unseenCounts(all.flat());
+    } catch {
+      counts = null;
+    }
+    throw notEnough("Open Trivia DB can't be reached, and its saved copy doesn't have enough new questions", settings, counts, false, true);
   }
 
-  const exact = picked.every(
-    (q) => q.difficulty === difficulty && (categoryId === null || q.category === categoryName(categoryId)),
+  // 2. Your own questions, same category and difficulty only.
+  const mine = myMatches(categoryId, difficulty);
+  if (mine.length >= amount) {
+    return {
+      questions: shuffle(mine).slice(0, amount),
+      notice: `Couldn't reach Open Trivia DB, so these ${choice} questions come from your own question bank.`,
+    };
+  }
+  throw new LoadError(
+    "unreachable",
+    `Couldn't reach Open Trivia DB or its saved copy, and your own bank doesn't have ${amount} new questions for ${choice}. Check your internet and try again.`,
   );
-  const parts = ["Couldn't reach Open Trivia DB, so you're playing your own questions instead."];
-  if (!exact) parts.push(`Some are from other categories or difficulties than ${describeChoice(categoryId, difficulty)}.`);
-  if (picked.length < amount) parts.push(`You have ${picked.length} left, so this game is ${picked.length} questions.`);
-  return { questions: shuffle(picked), notice: parts.join(" ") };
 }
 
 function pickMine(settings: GameSettings): QuestionData[] {
