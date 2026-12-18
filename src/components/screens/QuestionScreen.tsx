@@ -5,6 +5,7 @@ import { useTimeLeft } from "@/lib/useTimeLeft";
 import { sfx } from "@/lib/sounds";
 import { AnswerOption, type AnswerState } from "../game/AnswerOption";
 import { FiftyFiftyButton } from "../game/FiftyFiftyButton";
+import { NewSetButton } from "../game/NewSetButton";
 import { NoticeBanner } from "../game/NoticeBanner";
 import { QuestionHeading } from "../game/QuestionHeading";
 import { ScoreBadge, TopBar } from "../game/TopBar";
@@ -75,13 +76,24 @@ export function QuestionScreen({ room, snap }: ScreenProps) {
             {mine !== null ? "Answer locked in!" : "Time's up!"}
           </p>
         ) : (
-          <FiftyFiftyButton
-            used={fiftyUsed}
-            onUse={() => {
-              sfx.pop();
-              room.takeFiftyFifty();
-            }}
-          />
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <FiftyFiftyButton
+              used={fiftyUsed}
+              onUse={() => {
+                sfx.pop();
+                room.takeFiftyFifty();
+              }}
+            />
+            {room.origin === "ai" && room.settings && (
+              <NewSetButton
+                topic={room.settings.topic}
+                onNewSet={() => {
+                  sfx.pop();
+                  room.playAgain();
+                }}
+              />
+            )}
+          </div>
         )}
       </div>
     </div>
