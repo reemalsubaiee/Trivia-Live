@@ -10,8 +10,6 @@ export type QuestionData = {
   difficulty: Difficulty;
 };
 
-/** How many new questions each game fetches. */
-export const QUESTIONS_PER_GAME = 5;
 /** How long players get for each question. */
 export const QUESTION_TIME_MS = 15_000;
 /** Points for a correct answer given instantly; a correct answer at the buzzer gets half. */

@@ -1,12 +1,12 @@
 /** A "LIVE" news-style ticker with a few lines about the game. */
 
 const ITEMS = [
-  "5 new questions every game",
+  "24 categories to pick from",
   "Live from Open Trivia DB",
-  "Sitcoms · Cartoons · Dramas · Game shows",
+  "Or play your own questions 📚",
+  "Easy · Medium · Hard",
   "Faster answers score more ⚡",
   "One 50/50 lifeline per game 🎯",
-  "Play anytime, no sign-up 🎮",
 ];
 
 export function ShowTicker() {
@@ -21,7 +21,7 @@ export function ShowTicker() {
         <div className="flex w-max gap-8 py-1.5 pl-4 text-sm font-bold whitespace-nowrap text-white/85 motion-safe:animate-marquee">
           {items.map((s, i) => (
             <span key={i} aria-hidden={i >= ITEMS.length}>
-              📺 {s}
+              ✨ {s}
             </span>
           ))}
         </div>

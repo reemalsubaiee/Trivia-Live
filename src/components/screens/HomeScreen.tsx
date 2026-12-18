@@ -1,8 +1,15 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
-import { QUESTIONS_PER_GAME } from "@/lib/trivia";
-import { SOURCES, type Source } from "@/lib/questionSource";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { fetchCategories, OPENTDB_CATEGORIES, type Category } from "@/lib/opentdb";
+import {
+  DEFAULT_SETTINGS,
+  MY_CATEGORIES,
+  QUESTION_COUNTS,
+  SOURCES,
+  type GameSettings,
+} from "@/lib/questionSource";
+import { DIFFICULTIES } from "@/lib/trivia";
 import type { SoloGame } from "@/lib/useSoloGame";
 import { sfx } from "@/lib/sounds";
 import { PrimaryButton } from "../ui/Button";
@@ -12,42 +19,68 @@ const RULES = [
   { emoji: "⏱️", text: "15 seconds a question" },
   { emoji: "⚡", text: "Faster = more points" },
   { emoji: "🎯", text: "One 50/50 lifeline" },
-  { emoji: "📡", text: "New questions every game" },
+  { emoji: "🗂️", text: "24 categories" },
 ];
+
+const DIFFICULTY_LABELS = { easy: "😊 Easy", medium: "🤔 Medium", hard: "🔥 Hard" } as const;
 
 export function HomeScreen({ game }: { game: SoloGame }) {
   const [name, setName] = useState("");
-  const [source, setSource] = useState<Source>("live");
+  const [settings, setSettings] = useState<GameSettings>(DEFAULT_SETTINGS);
+  const [liveCategories, setLiveCategories] = useState<Category[]>(OPENTDB_CATEGORIES);
   const nameOk = name.trim().length > 0;
+
+  // Ask the server for its category list (the built-in copy is used until then, or if it fails).
+  useEffect(() => {
+    let cancelled = false;
+    void fetchCategories().then((list) => {
+      if (!cancelled) setLiveCategories(list);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const categories = settings.source === "mine" ? MY_CATEGORIES : liveCategories;
+
+  function update(change: Partial<GameSettings>) {
+    sfx.pop();
+    setSettings((s) => {
+      const next = { ...s, ...change };
+      // A category that the new source doesn't have becomes "Any category".
+      const list = next.source === "mine" ? MY_CATEGORIES : liveCategories;
+      if (next.categoryId !== null && !list.some((c) => c.id === next.categoryId)) next.categoryId = null;
+      return next;
+    });
+  }
 
   function submit(e: FormEvent) {
     e.preventDefault();
     if (!nameOk) return;
     sfx.pop();
-    game.start(name, source);
+    game.start(name, settings);
   }
 
   return (
-    <div className="grid flex-1 content-center items-center gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-12">
+    <div className="grid flex-1 content-center items-center gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-12">
       {/* Welcome */}
       <section className="flex flex-col gap-4 text-center text-white motion-safe:animate-rise lg:gap-5 lg:text-left">
         <div className="flex items-center justify-center gap-3 lg:justify-start">
           <span aria-hidden className="text-6xl drop-shadow-xl motion-safe:animate-float lg:text-7xl">
-            📺
+            🧠
           </span>
           <p className="font-display text-3xl font-extrabold text-yellow-300 drop-shadow lg:text-4xl" lang="ar" dir="rtl">
             يلا نلعب!
           </p>
         </div>
         <h1 className="font-display text-5xl leading-[0.95] font-extrabold drop-shadow-lg sm:text-6xl lg:text-7xl">
-          TV
+          Trivia
           <span className="block bg-linear-to-r from-yellow-200 via-pink-200 to-sky-200 bg-clip-text text-transparent">
-            Trivia
+            Live
           </span>
         </h1>
         <p className="mx-auto max-w-md text-lg font-semibold text-white/85 lg:mx-0">
-          Sitcoms, cartoons, dramas and game shows: how well do you know your TV? {QUESTIONS_PER_GAME} brand-new
-          questions every game. How high can you score?
+          Pick a topic and a level, then race the clock. How high can you score?
         </p>
         <ul className="mx-auto flex max-w-lg flex-wrap justify-center gap-2 lg:mx-0 lg:justify-start">
           {RULES.map((r) => (
@@ -65,13 +98,11 @@ export function HomeScreen({ game }: { game: SoloGame }) {
         </div>
       </section>
 
-      {/* Form */}
+      {/* Game setup */}
       <form
         onSubmit={submit}
-        className="flex flex-col gap-4 rounded-[2rem] bg-white p-5 shadow-2xl shadow-indigo-950/40 motion-safe:animate-pop-in sm:p-6"
+        className="flex flex-col gap-3 rounded-[2rem] bg-white p-5 shadow-2xl shadow-indigo-950/40 motion-safe:animate-pop-in sm:p-6 lg:max-h-full lg:overflow-y-auto"
       >
-        <h2 className="font-display text-3xl font-extrabold text-rose-500">Let&apos;s Play</h2>
-
         <label className="flex flex-col gap-1">
           <span className="text-sm font-bold text-indigo-950">Your name</span>
           <input
@@ -80,7 +111,7 @@ export function HomeScreen({ game }: { game: SoloGame }) {
             placeholder="e.g. Hussain"
             autoComplete="nickname"
             autoFocus
-            className="rounded-2xl border-2 border-indigo-100 bg-indigo-50/60 px-4 py-2.5 text-lg font-bold text-indigo-950 outline-none placeholder:font-semibold placeholder:text-indigo-300 focus:border-indigo-400"
+            className="rounded-2xl border-2 border-indigo-100 bg-indigo-50/60 px-4 py-2 text-lg font-bold text-indigo-950 outline-none placeholder:font-semibold placeholder:text-indigo-300 focus:border-indigo-400"
           />
         </label>
 
@@ -88,20 +119,52 @@ export function HomeScreen({ game }: { game: SoloGame }) {
           {SOURCES.map((s) => (
             <Choice
               key={s.id}
-              active={source === s.id}
-              onSelect={() => {
-                sfx.pop();
-                setSource(s.id);
-              }}
+              active={settings.source === s.id}
+              onSelect={() => update({ source: s.id })}
               title={`${s.emoji} ${s.label}`}
               subtitle={s.blurb}
             />
           ))}
         </OptionGroup>
 
-        <PrimaryButton type="submit" disabled={!nameOk}>
-          {nameOk ? "Start game ▶" : "Type your name to start"}
-        </PrimaryButton>
+        <label className="flex flex-col gap-1">
+          <span className="text-sm font-bold text-indigo-950">Category</span>
+          <select
+            value={settings.categoryId ?? ""}
+            onChange={(e) => update({ categoryId: e.target.value === "" ? null : Number(e.target.value) })}
+            className="rounded-2xl border-2 border-indigo-100 bg-indigo-50/60 px-3 py-2 font-bold text-indigo-950 outline-none focus:border-indigo-400"
+          >
+            <option value="">🎲 Any category</option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <OptionGroup label="Difficulty">
+          {DIFFICULTIES.map((d) => (
+            <Choice
+              key={d}
+              active={settings.difficulty === d}
+              onSelect={() => update({ difficulty: d })}
+              title={DIFFICULTY_LABELS[d]}
+            />
+          ))}
+        </OptionGroup>
+
+        <OptionGroup label="How many questions">
+          {QUESTION_COUNTS.map((n) => (
+            <Choice key={n} active={settings.amount === n} onSelect={() => update({ amount: n })} title={String(n)} />
+          ))}
+        </OptionGroup>
+
+        <div className="mt-1">
+          <PrimaryButton type="submit" disabled={!nameOk}>
+            {nameOk ? "Start game ▶" : "Type your name to start"}
+          </PrimaryButton>
+        </div>
       </form>
     </div>
   );
@@ -112,7 +175,9 @@ function OptionGroup({ label, children }: { label: string; children: ReactNode }
   return (
     <fieldset className="flex flex-col gap-1">
       <legend className="mb-1 text-sm font-bold text-indigo-950">{label}</legend>
-      <div className="grid auto-cols-fr grid-flow-col gap-2">{children}</div>
+      <div role="radiogroup" aria-label={label} className="grid auto-cols-fr grid-flow-col gap-2">
+        {children}
+      </div>
     </fieldset>
   );
 }
@@ -135,7 +200,7 @@ function Choice({
       role="radio"
       aria-checked={active}
       onClick={onSelect}
-      className={`flex flex-col items-center justify-center rounded-2xl border-2 px-2 py-2 text-center transition ${
+      className={`flex flex-col items-center justify-center rounded-2xl border-2 px-2 py-1.5 text-center transition ${
         active
           ? "border-indigo-500 bg-indigo-500 text-white shadow-lg shadow-indigo-500/30"
           : "border-indigo-100 bg-indigo-50/60 text-indigo-950 hover:border-indigo-300"

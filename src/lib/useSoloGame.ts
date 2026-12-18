@@ -1,13 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { loadQuestions, type Source } from "./questionSource";
+import { loadQuestions, type GameSettings } from "./questionSource";
 import {
   buildQuestions,
   pickFiftyRemovals,
   pointsFor,
   QUESTION_TIME_MS,
-  QUESTIONS_PER_GAME,
   type GameSnapshot,
   type Phase,
   type Question,
@@ -59,17 +58,17 @@ export function useSoloGame() {
     setError(null);
   };
 
-  /** The source of the last game, reused by Play again. */
-  const sourceRef = useRef<Source>("live");
+  /** The settings of the last game, reused by Play again. */
+  const settingsRef = useRef<GameSettings | null>(null);
 
   /** Gets new questions from the chosen source and starts question 1. */
-  const load = useCallback(async (source: Source) => {
-    sourceRef.current = source;
+  const load = useCallback(async (settings: GameSettings) => {
+    settingsRef.current = settings;
     const run = ++runRef.current;
     clearRound();
     setLoading(true);
     try {
-      const questions = buildQuestions(await loadQuestions(source, QUESTIONS_PER_GAME));
+      const questions = buildQuestions(await loadQuestions(settings));
       if (run !== runRef.current) return;
       setGame({
         questions,
@@ -118,14 +117,16 @@ export function useSoloGame() {
   }, [deadline, myAnswer, phase, qIndex, reveal]);
 
   const start = useCallback(
-    (name: string, source: Source) => {
+    (name: string, settings: GameSettings) => {
       setMe({ id: "me", name: name.trim() });
-      void load(source);
+      void load(settings);
     },
     [load],
   );
 
-  const playAgain = useCallback(() => void load(sourceRef.current), [load]);
+  const playAgain = useCallback(() => {
+    if (settingsRef.current) void load(settingsRef.current);
+  }, [load]);
 
   const leave = useCallback(() => {
     runRef.current++;

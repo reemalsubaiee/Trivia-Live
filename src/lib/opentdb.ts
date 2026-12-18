@@ -1,7 +1,7 @@
 /*
- * Live questions from Open Trivia DB (https://opentdb.com), category
- * "Entertainment: Television". The host's browser fetches a fresh set every
- * time a game starts and shares them with the players.
+ * Live questions from Open Trivia DB (https://opentdb.com), in the category
+ * and difficulty the player picks. The browser fetches a fresh set every
+ * time a game starts.
  *
  * - encode=url3986 makes the API percent-encode every field, which is easier to
  *   decode safely than the default HTML entities.
@@ -11,11 +11,52 @@
  *   requests" answer is retried after a short wait.
  */
 
-const API = "https://opentdb.com";
-export const CATEGORY_ID = 14;
-export const CATEGORY_NAME = "Entertainment: Television";
-
 import type { Difficulty, QuestionData } from "./trivia";
+
+const API = "https://opentdb.com";
+
+export type Category = { id: number; name: string };
+
+/** The server's 24 categories, built in so the picker works even when the server is down. */
+export const OPENTDB_CATEGORIES: Category[] = [
+  { id: 9, name: "General Knowledge" },
+  { id: 10, name: "Entertainment: Books" },
+  { id: 11, name: "Entertainment: Film" },
+  { id: 12, name: "Entertainment: Music" },
+  { id: 13, name: "Entertainment: Musicals & Theatres" },
+  { id: 14, name: "Entertainment: Television" },
+  { id: 15, name: "Entertainment: Video Games" },
+  { id: 16, name: "Entertainment: Board Games" },
+  { id: 17, name: "Science & Nature" },
+  { id: 18, name: "Science: Computers" },
+  { id: 19, name: "Science: Mathematics" },
+  { id: 20, name: "Mythology" },
+  { id: 21, name: "Sports" },
+  { id: 22, name: "Geography" },
+  { id: 23, name: "History" },
+  { id: 24, name: "Politics" },
+  { id: 25, name: "Art" },
+  { id: 26, name: "Celebrities" },
+  { id: 27, name: "Animals" },
+  { id: 28, name: "Vehicles" },
+  { id: 29, name: "Entertainment: Comics" },
+  { id: 30, name: "Science: Gadgets" },
+  { id: 31, name: "Entertainment: Japanese Anime & Manga" },
+  { id: 32, name: "Entertainment: Cartoon & Animations" },
+];
+
+/** Gets the category list from the server, or the built-in copy if it can't be reached. */
+export async function fetchCategories(): Promise<Category[]> {
+  try {
+    const data = await getJson<{ trivia_categories: Category[] }>(`${API}/api_category.php`);
+    return data.trivia_categories.length > 0 ? data.trivia_categories : OPENTDB_CATEGORIES;
+  } catch {
+    return OPENTDB_CATEGORIES;
+  }
+}
+
+/** What to ask the server for. A null category means any category. */
+export type LiveQuery = { amount: number; categoryId: number | null; difficulty: Difficulty };
 
 type ApiQuestion = {
   category: string;
@@ -66,17 +107,18 @@ async function resetToken(current: string) {
   }
 }
 
-/** Fetches `amount` new multiple-choice Television questions. */
-export async function fetchQuestions(amount: number): Promise<QuestionData[]> {
+/** Fetches new multiple-choice questions for the query. */
+export async function fetchQuestions({ amount, categoryId, difficulty }: LiveQuery): Promise<QuestionData[]> {
   token ??= await requestToken();
 
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     const params = new URLSearchParams({
       amount: String(amount),
-      category: String(CATEGORY_ID),
+      difficulty,
       type: "multiple",
       encode: "url3986",
     });
+    if (categoryId !== null) params.set("category", String(categoryId));
     if (token) params.set("token", token);
 
     let data: ApiResponse;
