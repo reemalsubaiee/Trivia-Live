@@ -1,6 +1,6 @@
-# Kuwaiti TV Trivia 📺
+# TV Trivia 📺
 
-A live multiplayer quiz about Kuwaiti TV shows, in the style of Kahoot. One person hosts a game, friends join from their own phones or laptops with a 6-digit PIN, and everyone races the clock.
+A live multiplayer TV quiz in the style of Kahoot, with fresh questions from [Open Trivia DB](https://opentdb.com) every game. One person hosts a game, friends join from their own phones or laptops with a 6-digit PIN, and everyone races the clock.
 
 **Play it:** https://class-5-trivia.vercel.app
 
@@ -12,7 +12,7 @@ A live multiplayer quiz about Kuwaiti TV shows, in the style of Kahoot. One pers
 
 ## Rules
 
-- **5 questions per game**, picked at random from a bank of 10. The answer choices are shuffled every game.
+- **5 new questions every game**, fetched live from Open Trivia DB's *Entertainment: Television* category. The right answer is never in the same spot twice in a row.
 - **15 seconds per question.**
 - **Faster answers score more.** A correct answer is worth 500 to 1000 points, depending on how much time is left. A wrong answer, or no answer, scores 0.
 - **Wait for everyone.** Once you answer, your choice is locked in. The question ends when every player has answered or time runs out.
@@ -23,12 +23,13 @@ A live multiplayer quiz about Kuwaiti TV shows, in the style of Kahoot. One pers
 
 - [Next.js](https://nextjs.org) (App Router), React and TypeScript
 - [Tailwind CSS](https://tailwindcss.com) for styling
+- [Open Trivia DB](https://opentdb.com) for the questions (free, no API key)
 - [Supabase Realtime](https://supabase.com/docs/guides/realtime) for live multiplayer. The game stores nothing in a database: it only uses Realtime messages to send game updates between players and to track who is connected.
 - Hosted on [Vercel](https://vercel.com). Every push to `main` deploys automatically.
 
 ## How multiplayer works
 
-Every game has its own Realtime channel, named after its PIN. The host's browser runs the game: it keeps the questions, the timer and the scores, and sends an update to all players whenever something changes. Players send their answers (and 50/50 requests) to the host, which checks and scores them. If the host leaves, the game ends for everyone.
+Every game has its own Realtime channel, named after its PIN. The host's browser runs the game: when the host presses Start it fetches 5 questions from Open Trivia DB, then it keeps the questions, the timer and the scores, and sends an update to all players whenever something changes. Players send their answers (and 50/50 requests) to the host, which checks and scores them. If the host leaves, the game ends for everyone.
 
 ## Run it locally
 
@@ -60,9 +61,9 @@ You need Node.js and a free [Supabase](https://supabase.com) project.
 ```
 src/
 ├── app/                  Next.js page, layout and global styles
-├── data/questions.ts     The question bank: edit this to change the questions
 ├── lib/
-│   ├── trivia.ts         Game rules: scoring, question picking, 50/50
+│   ├── opentdb.ts        Fetches live questions from Open Trivia DB
+│   ├── trivia.ts         Game rules: scoring, answer order, 50/50
 │   ├── useTriviaRoom.ts  Multiplayer logic: rooms, host engine, answers
 │   ├── useTimeLeft.ts    Countdown hook for the timer
 │   └── supabase.ts       Supabase client
@@ -73,19 +74,11 @@ src/
     └── ui/               General building blocks: buttons, cards, avatar, timer ring
 ```
 
-## Adding questions
+## Questions
 
-Questions live in [`src/data/questions.ts`](src/data/questions.ts). Each one has the question, the right answer and three wrong answers:
+Questions come from [Open Trivia DB](https://opentdb.com), category *Entertainment: Television* (ID 14). To use another category, change `CATEGORY_ID` in [`src/lib/opentdb.ts`](src/lib/opentdb.ts); the category IDs are listed on the [API page](https://opentdb.com/api_config.php). The number of questions per game is `QUESTIONS_PER_GAME` in `src/lib/trivia.ts`.
 
-```ts
-{
-  question: "In which year did \"Darb Al Zalag\" first air?",
-  correctAnswer: "1977",
-  incorrectAnswers: ["1965", "1986", "1994"],
-},
-```
-
-Add as many as you like. Each game picks 5 at random (set by `QUESTIONS_PER_GAME` in `src/lib/trivia.ts`).
+The game uses a session token so questions don't repeat between rounds, and waits and retries if it hits the API's limit of one request every 5 seconds.
 
 ## Scripts
 

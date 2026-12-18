@@ -72,8 +72,14 @@ export function LobbyScreen({ room, snap }: ScreenProps) {
       <div className="mx-auto w-full max-w-md">
         <HostAction
           isHost={isHost}
-          onClick={room.startGame}
-          label={`Start game${count === 1 ? " (just you)" : ""} ▶`}
+          onClick={() => void room.startGame()}
+          disabled={room.loadingQuestions}
+          error={room.startError}
+          label={
+            room.loadingQuestions
+              ? "Loading fresh questions… 📡"
+              : `${room.startError ? "Try again" : "Start game"}${count === 1 ? " (just you)" : ""} ▶`
+          }
           waitingText="Waiting for the host to start…"
           pulse
         />

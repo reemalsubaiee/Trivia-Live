@@ -1,6 +1,6 @@
-import { KUWAITI_TV_QUESTIONS } from "@/data/questions";
+import type { QuestionData } from "./opentdb";
 
-/** How many questions from the bank each game uses. */
+/** How many new questions each game fetches. */
 export const QUESTIONS_PER_GAME = 5;
 /** How long players get for each question. */
 export const QUESTION_TIME_MS = 15_000;
@@ -22,11 +22,21 @@ export function shuffle<T>(items: T[]): T[] {
   return copy;
 }
 
-/** 5 random questions from the bank, each with its answer choices in a random order. */
-export function buildQuestions(): Question[] {
-  return shuffle(KUWAITI_TV_QUESTIONS).slice(0, QUESTIONS_PER_GAME).map((q) => {
-    const options = shuffle([q.correctAnswer, ...q.incorrectAnswers]);
-    return { text: q.question, options, correctIndex: options.indexOf(q.correctAnswer) };
+/**
+ * Turns fetched questions into game questions. The wrong answers are shuffled,
+ * and the right answer goes in a random spot that is never the same spot as
+ * on the question before, so its position can't be guessed.
+ */
+export function buildQuestions(data: QuestionData[]): Question[] {
+  let previous = -1;
+  return data.map((q) => {
+    const slotCount = q.incorrectAnswers.length + 1;
+    const slots = Array.from({ length: slotCount }, (_, i) => i).filter((i) => i !== previous);
+    const correctIndex = slots[Math.floor(Math.random() * slots.length)];
+    const options = shuffle(q.incorrectAnswers);
+    options.splice(correctIndex, 0, q.correctAnswer);
+    previous = correctIndex;
+    return { text: q.question, options, correctIndex };
   });
 }
 

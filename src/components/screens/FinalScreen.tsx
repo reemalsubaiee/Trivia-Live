@@ -12,7 +12,7 @@ import type { ScreenProps } from "./types";
 
 /** A Kuwaiti one-liner for where you finished. */
 function cheerFor(rank: number) {
-  if (rank === 0) return { ar: "بطل!", en: "Champion! You know your Kuwaiti TV." };
+  if (rank === 0) return { ar: "بطل!", en: "Champion! You really know your TV." };
   if (rank <= 2) return { ar: "كفو!", en: "Well played, you made the podium!" };
   return { ar: "شد حيلك!", en: "Keep going, next round is yours!" };
 }

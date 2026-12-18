@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
+import { fetchQuestions } from "./opentdb";
 import { getSupabase } from "./supabase";
 import {
   buildQuestions,
@@ -10,6 +11,7 @@ import {
   pickFiftyRemovals,
   pointsFor,
   QUESTION_TIME_MS,
+  QUESTIONS_PER_GAME,
   type GameSnapshot,
   type Phase,
   type Question,
@@ -109,6 +111,9 @@ export function useTriviaRoom() {
   const [hostGone, setHostGone] = useState(false);
   /** The 50/50 I asked for (pending until the host sends the answers to remove). */
   const [fifty, setFifty] = useState<{ qIndex: number; removed: number[] | null } | null>(null);
+  /** Host: fetching questions for a new game, and the error if that failed. */
+  const [loadingQuestions, setLoadingQuestions] = useState(false);
+  const [startError, setStartError] = useState<string | null>(null);
 
   const channelRef = useRef<RealtimeChannel | null>(null);
   const engineRef = useRef<HostEngine | null>(null);
@@ -341,6 +346,7 @@ export function useTriviaRoom() {
   );
 
   const resetLocal = () => {
+    setStartError(null);
     setSnapshot(null);
     setMyAnswer(null);
     setFifty(null);
@@ -358,7 +364,7 @@ export function useTriviaRoom() {
       const self = { id: makeId(), name: name.trim() };
       const roomPin = makePin();
       engineRef.current = {
-        questions: buildQuestions(),
+        questions: [],
         phase: "lobby",
         qIndex: 0,
         deadline: 0,
@@ -473,13 +479,24 @@ export function useTriviaRoom() {
     return () => clearInterval(retry);
   }, [answerCounted, deadline, me, myAnswer, role, snapshot?.phase, snapshot?.qIndex]);
 
-  const startGame = useCallback(() => {
+  /** Host: fetches 5 new questions from Open Trivia DB, then starts question 1. */
+  const startGame = useCallback(async () => {
     const engine = engineRef.current;
-    if (!engine) return;
-    engine.questions = buildQuestions();
-    resetScores(engine);
-    goToQuestion(0);
-  }, [goToQuestion]);
+    if (!engine || engine.phase !== "lobby" || loadingQuestions) return;
+    setLoadingQuestions(true);
+    setStartError(null);
+    try {
+      const data = await fetchQuestions(QUESTIONS_PER_GAME);
+      if (engineRef.current !== engine || engine.phase !== "lobby") return; // left meanwhile
+      engine.questions = buildQuestions(data);
+      resetScores(engine);
+      goToQuestion(0);
+    } catch (e) {
+      setStartError((e as Error).message);
+    } finally {
+      setLoadingQuestions(false);
+    }
+  }, [goToQuestion, loadingQuestions]);
 
   const next = useCallback(() => {
     const engine = engineRef.current;
@@ -521,6 +538,8 @@ export function useTriviaRoom() {
     fifty,
     takeFiftyFifty,
     startGame,
+    loadingQuestions,
+    startError,
     next,
     backToLobby,
   };

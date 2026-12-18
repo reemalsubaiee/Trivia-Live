@@ -48,14 +48,14 @@ export function HomeScreen({ room }: { room: TriviaRoom }) {
           </p>
         </div>
         <h1 className="font-display text-5xl leading-[0.95] font-extrabold drop-shadow-lg sm:text-6xl lg:text-7xl">
-          Kuwaiti TV
+          TV
           <span className="block bg-linear-to-r from-yellow-200 via-pink-200 to-sky-200 bg-clip-text text-transparent">
             Trivia
           </span>
         </h1>
         <p className="mx-auto max-w-md text-lg font-semibold text-white/85 lg:mx-0">
-          From <em>Darb Al Zalag</em> to <em>Iftah Ya Simsim</em>: how well do you know the shows we grew up
-          with? {QUESTIONS_PER_GAME} questions, one winner.
+          Sitcoms, cartoons, dramas and game shows: how well do you know your TV? {QUESTIONS_PER_GAME} brand-new
+          questions every game, one winner.
         </p>
         <ul className="mx-auto flex max-w-lg flex-wrap justify-center gap-2 lg:mx-0 lg:justify-start">
           {RULES.map((r) => (
