@@ -15,7 +15,7 @@ const baloo = Baloo_Bhaijaan_2({
 
 export const metadata: Metadata = {
   title: "TV Trivia",
-  description: "A live multiplayer TV quiz with fresh questions from Open Trivia DB. 15 seconds per question; faster answers score more.",
+  description: "A TV quiz with fresh questions from Open Trivia DB every game. 15 seconds per question; faster answers score more.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

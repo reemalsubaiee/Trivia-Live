@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect } from "react";
+import { MAX_POINTS } from "@/lib/trivia";
 import { sfx } from "@/lib/sounds";
 import { AnswerOption, type AnswerState } from "../game/AnswerOption";
 import { HostAction } from "../game/HostAction";
-import { Leaderboard } from "../game/Leaderboard";
 import { ResultBanner } from "../game/ResultBanner";
 import { ScoreBadge, TopBar } from "../game/TopBar";
 import { Card } from "../ui/Card";
@@ -17,6 +17,7 @@ export function RevealScreen({ room, snap }: ScreenProps) {
   const myChoice = me?.lastChoice ?? null;
   const gotIt = myChoice === correct;
   const isLast = snap.qIndex + 1 >= snap.total;
+  const done = snap.qIndex + 1;
 
   useEffect(() => {
     if (gotIt) sfx.correct();
@@ -36,7 +37,7 @@ export function RevealScreen({ room, snap }: ScreenProps) {
         onLeave={room.leave}
         center={
           <span className="font-display text-lg font-bold text-white/85">
-            Question {snap.qIndex + 1} of {snap.total}
+            Question {done} of {snap.total}
           </span>
         }
         right={<ScoreBadge score={me?.score ?? 0} />}
@@ -55,17 +56,32 @@ export function RevealScreen({ room, snap }: ScreenProps) {
           </div>
         </div>
 
-        <Card title="🏆 Leaderboard" className="max-h-[45dvh] motion-safe:animate-rise lg:max-h-full lg:self-center">
-          <Leaderboard players={snap.players} meId={room.me?.id} showGain limit={5} />
+        <Card title="⭐ Your score" className="motion-safe:animate-rise lg:self-center">
+          <div className="flex flex-col items-center gap-3 py-2 text-center">
+            <p className="font-display text-6xl font-extrabold text-indigo-600 tabular-nums">
+              {(me?.score ?? 0).toLocaleString()}
+            </p>
+            <p className="font-bold text-indigo-900/70">
+              {room.correctCount} of {done} right so far · best possible {(done * MAX_POINTS).toLocaleString()}
+            </p>
+            <div className="flex gap-1.5" aria-hidden>
+              {Array.from({ length: snap.total }, (_, i) => (
+                <span
+                  key={i}
+                  className={`h-2.5 w-8 rounded-full ${i < done ? "bg-yellow-400" : "bg-indigo-100"}`}
+                />
+              ))}
+            </div>
+          </div>
         </Card>
       </div>
 
       <div className="mx-auto w-full max-w-md">
         <HostAction
-          isHost={room.role === "host"}
+          isHost
           onClick={room.next}
-          label={isLast ? "See final results 🏆" : "Next question ▶"}
-          waitingText="Waiting for the host…"
+          label={isLast ? "See final score 🏆" : "Next question ▶"}
+          waitingText=""
         />
       </div>
     </div>

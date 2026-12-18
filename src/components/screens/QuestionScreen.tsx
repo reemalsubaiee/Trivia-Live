@@ -7,7 +7,6 @@ import { AnswerOption, type AnswerState } from "../game/AnswerOption";
 import { FiftyFiftyButton } from "../game/FiftyFiftyButton";
 import { QuestionHeading } from "../game/QuestionHeading";
 import { ScoreBadge, TopBar } from "../game/TopBar";
-import { WaitingCard } from "../game/WaitingCard";
 import { TimerRing } from "../ui/TimerRing";
 import { findMe, type ScreenProps } from "./types";
 
@@ -59,7 +58,12 @@ export function QuestionScreen({ room, snap }: ScreenProps) {
 
       <div aria-live="polite" className="flex min-h-16 items-end justify-center">
         {locked ? (
-          <WaitingCard snap={snap} answered={mine !== null} />
+          <p className="flex items-center gap-3 rounded-3xl bg-white/15 px-5 py-3 font-display text-xl font-extrabold text-white ring-1 ring-white/25 backdrop-blur motion-safe:animate-pop-in">
+            <span aria-hidden className="text-3xl">
+              {mine !== null ? "🔒" : "⏰"}
+            </span>
+            {mine !== null ? "Answer locked in!" : "Time's up!"}
+          </p>
         ) : (
           <FiftyFiftyButton
             used={fiftyUsed}

@@ -1,10 +1,9 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useTriviaRoom } from "@/lib/useTriviaRoom";
+import { useSoloGame } from "@/lib/useSoloGame";
 import { FinalScreen } from "./screens/FinalScreen";
 import { HomeScreen } from "./screens/HomeScreen";
-import { LobbyScreen } from "./screens/LobbyScreen";
 import { QuestionScreen } from "./screens/QuestionScreen";
 import { RevealScreen } from "./screens/RevealScreen";
 import { PrimaryButton } from "./ui/Button";
@@ -14,7 +13,7 @@ export function TriviaApp() {
   return (
     <>
       <FloatingBackground />
-      {/* On laptops the game fills exactly one screen; long lists scroll inside their cards. */}
+      {/* On laptops the game fills exactly one screen. */}
       <div className="mx-auto flex min-h-dvh w-full max-w-6xl flex-1 flex-col px-4 py-4 sm:px-6 lg:h-dvh lg:min-h-0 lg:px-8 lg:py-5">
         <CurrentScreen />
       </div>
@@ -23,32 +22,26 @@ export function TriviaApp() {
 }
 
 function CurrentScreen(): ReactNode {
-  const room = useTriviaRoom();
-  const snap = room.snapshot;
+  const game = useSoloGame();
+  const snap = game.snapshot;
 
-  if (!room.role) return <HomeScreen room={room} />;
+  if (!game.me) return <HomeScreen game={game} />;
 
-  if (room.error) {
+  if (game.error) {
     return (
-      <Notice
-        emoji="📡"
-        title="Connection problem"
-        body={room.error}
-        action="Back to start"
-        onAction={room.leave}
-      />
-    );
-  }
-
-  if (room.hostGone) {
-    return (
-      <Notice
-        emoji="😢"
-        title="The host left"
-        body="This game has ended because the host disconnected."
-        action="Back to start"
-        onAction={room.leave}
-      />
+      <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-6 text-center text-white motion-safe:animate-pop-in">
+        <span aria-hidden className="text-7xl">
+          📡
+        </span>
+        <div>
+          <h2 className="font-display text-4xl font-extrabold">Couldn&apos;t load questions</h2>
+          <p className="mt-2 font-semibold text-white/85">{game.error}</p>
+        </div>
+        <PrimaryButton onClick={game.playAgain}>Try again 🔁</PrimaryButton>
+        <button onClick={game.leave} className="font-bold text-white/80 underline-offset-4 hover:underline">
+          Back to start
+        </button>
+      </div>
     );
   }
 
@@ -58,48 +51,19 @@ function CurrentScreen(): ReactNode {
         <span aria-hidden className="text-7xl motion-safe:animate-bounce">
           📺
         </span>
-        <p className="font-display text-2xl font-extrabold">
-          {room.role === "host" ? "Setting up the studio…" : `Tuning in to game ${room.pin}…`}
-        </p>
+        <p className="font-display text-2xl font-extrabold">Loading fresh questions…</p>
       </div>
     );
   }
 
   switch (snap.phase) {
-    case "lobby":
-      return <LobbyScreen room={room} snap={snap} />;
     case "question":
-      return <QuestionScreen key={snap.qIndex} room={room} snap={snap} />;
+      return <QuestionScreen key={snap.qIndex} room={game} snap={snap} />;
     case "reveal":
-      return <RevealScreen key={`reveal-${snap.qIndex}`} room={room} snap={snap} />;
+      return <RevealScreen key={`reveal-${snap.qIndex}`} room={game} snap={snap} />;
     case "final":
-      return <FinalScreen room={room} snap={snap} />;
+      return <FinalScreen room={game} snap={snap} />;
+    default:
+      return null;
   }
-}
-
-function Notice({
-  emoji,
-  title,
-  body,
-  action,
-  onAction,
-}: {
-  emoji: string;
-  title: string;
-  body: string;
-  action: string;
-  onAction: () => void;
-}) {
-  return (
-    <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-6 text-center text-white motion-safe:animate-pop-in">
-      <span aria-hidden className="text-7xl">
-        {emoji}
-      </span>
-      <div>
-        <h2 className="font-display text-4xl font-extrabold">{title}</h2>
-        <p className="mt-2 font-semibold text-white/85">{body}</p>
-      </div>
-      <PrimaryButton onClick={onAction}>{action}</PrimaryButton>
-    </div>
-  );
 }

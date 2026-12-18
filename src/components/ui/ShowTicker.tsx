@@ -6,6 +6,7 @@ const ITEMS = [
   "Sitcoms · Cartoons · Dramas · Game shows",
   "Faster answers score more ⚡",
   "One 50/50 lifeline per game 🎯",
+  "Play anytime, no sign-up 🎮",
 ];
 
 export function ShowTicker() {
