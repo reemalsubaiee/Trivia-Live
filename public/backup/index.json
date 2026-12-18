@@ -1,7 +1,23 @@
 {
  "counts": {
   "9-easy": 174,
-  "9-medium": 137
+  "9-medium": 137,
+  "9-hard": 69,
+  "10-easy": 31,
+  "10-medium": 51,
+  "10-hard": 27,
+  "11-easy": 92,
+  "11-medium": 130,
+  "11-hard": 46,
+  "12-easy": 120,
+  "12-medium": 237,
+  "12-hard": 82,
+  "13-easy": 8,
+  "13-medium": 14,
+  "13-hard": 10,
+  "14-easy": 66,
+  "14-medium": 77,
+  "14-hard": 30
  },
- "generatedAt": "2026-12-18T11:53:24.867Z"
+ "generatedAt": "2026-12-18T11:57:29.712Z"
 }
