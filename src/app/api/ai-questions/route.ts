@@ -41,10 +41,22 @@ function tooMany(ip: string): boolean {
 
 const fail = (status: number, error: string) => Response.json({ error }, { status });
 
+/** What each difficulty means, for both the question and how close the wrong answers are. */
 const LEVELS: Record<Difficulty, string> = {
-  easy: "easy: things most people who know a little about the topic would know",
-  medium: "medium: for fans or people who know the topic fairly well",
-  hard: "hard: details only real experts would know",
+  easy: [
+    "EASY. Famous, well-known facts that most teenagers and adults would know, even if they're not fans.",
+    "Simple wording. The wrong answers are clearly different from the right one, so a little knowledge is enough.",
+    "No exact dates, statistics or obscure names.",
+  ].join(" "),
+  medium: [
+    "MEDIUM. Facts that fans or people who follow the topic would know, but casual people might not.",
+    "The wrong answers are believable and from the same area (e.g. other players of the same team, nearby years).",
+  ].join(" "),
+  hard: [
+    "HARD. Specific details only real experts or big fans would know: exact years, numbers, lesser-known names, records, behind-the-scenes facts.",
+    "The wrong answers are very close to the right one (neighbouring years, similar names, related people), so guessing is hard.",
+    "Still only facts you are sure are true.",
+  ].join(" "),
 };
 
 const SYSTEM_PROMPT = `You write multiple-choice questions for a family-friendly trivia game.
@@ -54,6 +66,7 @@ Rules for every question:
 - Give the correct answer and exactly three wrong answers. The wrong answers must be clearly wrong but believable, and similar in style and length to the correct one.
 - Answers are short (at most 8 words). No "all of the above", "none of the above" or jokes.
 - The question is at most 200 characters and makes sense on its own.
+- Every question must match the requested difficulty; don't mix easier or harder ones in.
 - Cover different parts of the topic; don't ask two questions about the same fact.
 - Don't repeat or closely reword any question in the "avoid" list.
 - Write in the same language the player used for the topic.
