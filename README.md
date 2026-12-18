@@ -33,7 +33,7 @@ If Open Trivia DB **can't be reached** at all, the game plays your own questions
 
 ## Your own questions
 
-Your question bank is [`src/data/myQuestions.ts`](src/data/myQuestions.ts): 45 questions, including Kuwaiti TV. Each one has the question, the right answer, three wrong answers, a category and a difficulty:
+Your question bank has 361 questions covering all 24 categories, with at least 5 at each difficulty, so any choice can fill a 5-question game. The first 45, including Kuwaiti TV, are in [`src/data/myQuestions.ts`](src/data/myQuestions.ts) and the rest in [`src/data/moreQuestions.ts`](src/data/moreQuestions.ts), one line per question. Each one has the question, the right answer, three wrong answers, a category and a difficulty:
 
 ```ts
 {

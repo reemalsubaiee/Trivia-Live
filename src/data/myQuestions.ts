@@ -1,4 +1,5 @@
 import type { QuestionData } from "@/lib/trivia";
+import { MORE_QUESTIONS } from "./moreQuestions";
 
 /*
  * Your own question bank: used for "My questions", and as a backup when
@@ -15,7 +16,7 @@ const SCIENCE = "Science & Nature";
 const GENERAL = "General Knowledge";
 const SPORTS = "Sports";
 
-export const MY_QUESTIONS: QuestionData[] = [
+const FIRST_QUESTIONS: QuestionData[] = [
   // ---------- Kuwaiti TV ----------
   {
     category: TV,
@@ -343,3 +344,6 @@ export const MY_QUESTIONS: QuestionData[] = [
     incorrectAnswers: ["40 km", "41.5 km", "45 km"],
   },
 ];
+
+/** All your own questions: the ones above plus the ones in moreQuestions.ts. */
+export const MY_QUESTIONS: QuestionData[] = [...FIRST_QUESTIONS, ...MORE_QUESTIONS];
