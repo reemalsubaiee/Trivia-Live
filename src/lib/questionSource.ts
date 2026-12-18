@@ -1,5 +1,6 @@
 import { MY_QUESTIONS } from "@/data/myQuestions";
 import { LoadError, type Alternatives } from "./errors";
+import { hasSeen, markSeen } from "./seen";
 import { fetchCounts, fetchQuestions, OPENTDB_CATEGORIES, type Category } from "./opentdb";
 import { DIFFICULTIES, shuffle, type Difficulty, type QuestionData } from "./trivia";
 
@@ -39,10 +40,22 @@ export const MY_CATEGORIES: Category[] = OPENTDB_CATEGORIES.filter((c) =>
   MY_QUESTIONS.some((q) => q.category === c.name),
 );
 
-/** Your own questions that match the category and difficulty. */
-function myMatches(categoryId: number | null, difficulty: Difficulty): QuestionData[] {
+/**
+ * Your own questions that match the category and difficulty (null = any), leaving
+ * out ones already played this session unless `includeSeen` is set.
+ */
+function myMatches(
+  categoryId: number | null,
+  difficulty: Difficulty | null,
+  { includeSeen = false } = {},
+): QuestionData[] {
   const name = categoryId === null ? null : categoryName(categoryId);
-  return MY_QUESTIONS.filter((q) => (name === null || q.category === name) && q.difficulty === difficulty);
+  return MY_QUESTIONS.filter(
+    (q) =>
+      (name === null || q.category === name) &&
+      (difficulty === null || q.difficulty === difficulty) &&
+      (includeSeen || !hasSeen(q.question)),
+  );
 }
 
 /** "Geography · Hard", for messages. */
@@ -83,38 +96,64 @@ function notEnough(
 }
 
 /**
- * Gets the questions for one game from the chosen source. `onWait` is told when
- * the server is busy and the game is waiting to try again. Throws a LoadError
- * when there are no questions, or not enough, to play.
+ * Gets the questions for one game from the chosen source, never ones the
+ * player has already had this session. `onWait` is told when the server is
+ * busy and the game is waiting to try again. Throws a LoadError when there
+ * are no questions, or not enough, to play.
  */
 export async function loadQuestions(
   settings: GameSettings,
   onWait?: (waitMs: number) => void,
 ): Promise<QuestionData[]> {
-  const { source, categoryId, difficulty, amount } = settings;
+  const questions = settings.source === "mine" ? pickMine(settings) : await fetchLive(settings, onWait);
+  markSeen(questions.map((q) => q.question));
+  return questions;
+}
 
-  if (source === "mine") {
-    const matches = myMatches(categoryId, difficulty);
-    if (matches.length >= amount) return shuffle(matches).slice(0, amount);
-    const counts = Object.fromEntries(
-      DIFFICULTIES.map((d) => [d, myMatches(categoryId, d).length]),
-    ) as Record<Difficulty, number>;
-    if (DIFFICULTIES.every((d) => counts[d] === 0)) {
-      throw new LoadError("empty", `Your question bank has no questions in ${categoryName(categoryId)}.`);
-    }
-    const anyFits = categoryId !== null && myMatches(null, difficulty).length >= amount;
-    throw notEnough("Your question bank doesn't have enough questions", settings, counts, anyFits);
+function pickMine(settings: GameSettings): QuestionData[] {
+  const { categoryId, difficulty, amount } = settings;
+  const matches = myMatches(categoryId, difficulty);
+  if (matches.length >= amount) return shuffle(matches).slice(0, amount);
+
+  const counts = Object.fromEntries(DIFFICULTIES.map((d) => [d, myMatches(categoryId, d).length])) as Record<
+    Difficulty,
+    number
+  >;
+  const playedSome = myMatches(categoryId, difficulty, { includeSeen: true }).length > matches.length;
+  if (DIFFICULTIES.every((d) => counts[d] === 0)) {
+    throw new LoadError(
+      "empty",
+      playedSome || myMatches(categoryId, null, { includeSeen: true }).length > 0
+        ? `You've already played all your own questions in ${categoryName(categoryId)} this session.`
+        : `Your question bank has no questions in ${categoryName(categoryId)}.`,
+    );
   }
+  const anyFits = categoryId !== null && myMatches(null, difficulty).length >= amount;
+  const lead = playedSome
+    ? "Your question bank doesn't have enough questions you haven't played yet"
+    : "Your question bank doesn't have enough questions";
+  throw notEnough(lead, settings, counts, anyFits);
+}
 
+async function fetchLive(settings: GameSettings, onWait?: (waitMs: number) => void): Promise<QuestionData[]> {
+  const { categoryId, difficulty, amount } = settings;
+  let questions: QuestionData[];
   try {
-    return await fetchQuestions({ amount, categoryId, difficulty }, onWait);
+    questions = await fetchQuestions({ amount, categoryId, difficulty }, onWait);
   } catch (e) {
     if (e instanceof LoadError && e.kind === "not-enough") {
       const counts = categoryId === null ? null : await fetchCounts(categoryId);
       // If the category simply has too few, say that; otherwise this session has used them up.
       const tooFew = counts !== null && counts[difficulty] < amount;
-      throw notEnough(tooFew ? "Open Trivia DB doesn't have enough questions" : e.message, settings, counts, categoryId !== null);
+      const lead = tooFew ? "Open Trivia DB doesn't have enough questions" : e.message;
+      throw notEnough(lead, settings, counts, categoryId !== null);
     }
     throw e;
   }
+  // The server's token already skips questions you've had; this also catches any it missed.
+  const fresh = questions.filter((q) => !hasSeen(q.question));
+  if (fresh.length < amount) {
+    throw notEnough("There aren't enough new questions left", settings, null, categoryId !== null);
+  }
+  return fresh;
 }

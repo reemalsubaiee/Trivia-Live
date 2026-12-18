@@ -12,6 +12,7 @@
  */
 
 import { LoadError } from "./errors";
+import { loadToken, saveToken } from "./seen";
 import type { Difficulty, QuestionData } from "./trivia";
 
 const API = "https://opentdb.com";
@@ -84,6 +85,20 @@ const MAX_BUSY_RETRIES = 3;
 const FETCH_TIMEOUT_MS = 10_000;
 
 let token: string | null = null;
+let tokenLoaded = false;
+
+/** The session token: from memory, else from this tab's storage, else a new one from the server. */
+async function getToken(): Promise<string | null> {
+  if (!tokenLoaded) {
+    token = loadToken();
+    tokenLoaded = true;
+  }
+  if (!token) {
+    token = await requestToken();
+    saveToken(token);
+  }
+  return token;
+}
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -137,7 +152,7 @@ export async function fetchQuestions(
   { amount, categoryId, difficulty }: LiveQuery,
   onWait?: (waitMs: number) => void,
 ): Promise<QuestionData[]> {
-  token ??= await requestToken();
+  await getToken();
 
   let busyRetries = 0;
   const waitAndRetry = async () => {
@@ -181,8 +196,9 @@ export async function fetchQuestions(
         throw new LoadError("not-enough", "There aren't enough new questions left");
       case TOKEN_NOT_FOUND: // token expired (after 6 hours unused)
         token = null;
+        saveToken(null);
         await waitAndRetry();
-        token = await requestToken();
+        await getToken();
         continue;
       case NO_RESULTS:
         throw new LoadError("not-enough", "There aren't enough questions");
